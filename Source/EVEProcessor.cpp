@@ -44,7 +44,7 @@ EVEProcessor::EVEProcessor()
 
     applyRule (
         Id::server,
-        [] (jam::ValueTreeConnection&)
+        [] (jam::ModelConnection&)
         {
         },
         connection);

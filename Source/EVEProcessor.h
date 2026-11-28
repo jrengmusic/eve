@@ -160,7 +160,7 @@ private:
      * The constructor runs the server rule of the ENAX extensions, which connects the connection. That rule is registered
      * only under END.
      */
-    jam::ValueTreeConnection connection { model.state };
+    jam::ModelConnection connection { model.state };
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EVEProcessor)
