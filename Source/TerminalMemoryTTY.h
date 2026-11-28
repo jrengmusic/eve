@@ -101,7 +101,7 @@ private:
     std::unique_ptr<jam::TerminalTTY> tty;
 
     /** @brief The recorded shell output, in one ring that the constructor sizes. */
-    jam::TerminalFIFO fixture;
+    jam::ByteFIFO fixture;
 
     /** @brief Signalled when the platform TTY reports the end of the output. It resets manually, so `isOpen()` can test it. */
     juce::WaitableEvent recorded { true };

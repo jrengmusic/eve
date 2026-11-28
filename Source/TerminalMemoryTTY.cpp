@@ -94,12 +94,12 @@ void TerminalMemoryTTY::setPen (int64_t newPen)
 
 void TerminalMemoryTTY::handleAsyncUpdate()
 {
-    auto bytesRead { fixture.writeFromTerminalTTY (*tty) };
+    auto bytesRead { tty->read (fixture) };
 
     while (bytesRead > 0)
     {
         jassert (fixture.getFreeSpace() > 0);
-        bytesRead = fixture.writeFromTerminalTTY (*tty);
+        bytesRead = tty->read (fixture);
     }
 
     if (bytesRead < 0)

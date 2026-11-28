@@ -121,7 +121,7 @@ bool Session::openRelays()
     sizes.prepare (bufferSize);
     sizeReader.onBytesReady = [this] (int)
     {
-        sizes.writeFromTerminalTTY (sizePipe.get());
+        sizes.writeFromHandle (sizePipe.get());
         triggerAsyncUpdate();
     };
 
@@ -214,7 +214,7 @@ void Session::run()
                 numRead += static_cast<int> (juce::jmax<juce::int64> (0, result));
 
                 if (result > 0 and numRead < maxBytes)
-                    numRead += juce::jmax (0, jam::TerminalFIFO::read (masterPipe, data + numRead, maxBytes - numRead));
+                    numRead += juce::jmax (0, jam::ByteFIFO::read (masterPipe, data + numRead, maxBytes - numRead));
             }
             while (result > 0 and numRead < maxBytes);
 

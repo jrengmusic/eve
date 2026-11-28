@@ -42,7 +42,7 @@ private:
      * When the relays do not open, the call hangs up the shell and still copies the master output.
      * The copy loop waits for the master to become readable, with no timeout.
      * Each wake makes one writeFromDevice call on the stdio server. The server flushes once per call.
-     * The read callback makes one runtime read per pass. When the runtime read returns bytes and the ring has space, the callback reads the pipe once with jam::TerminalFIFO::read. It repeats until a runtime read returns 0 or less, or the ring is full.
+     * The read callback makes one runtime read per pass. When the runtime read returns bytes and the ring has space, the callback reads the pipe once with jam::ByteFIFO::read. It repeats until a runtime read returns 0 or less, or the ring is full.
      * The callback returns the bytes read. With no bytes read, it returns 0 when the master would block, and -1 otherwise.
      * An interrupted poll (EINTR) polls again.
      * The loop ends when writeFromDevice returns -1. That -1 results from end of the master, a read error, or a flush that leaves no free space.
@@ -130,7 +130,7 @@ private:
     /** @brief Process id of the shell. openShell() sets it. Not positive until then. */
     int shell { -1 };
     /** @brief Ring of packed window sizes from the size pipe. applySizes() reads it. */
-    jam::TerminalFIFO sizes;
+    jam::ByteFIFO sizes;
     /** @brief Standard streams of the helper. Host input goes to the master, and master output goes to the standard output. */
     jam::StdioServer stdio;
     /** @brief Readiness source of the size pipe. */

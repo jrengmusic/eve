@@ -371,10 +371,10 @@ private:
         events;///< Event setters that copy the terminal state to the Model lane, keyed by event ID.
     std::string pendingInput;    ///< Input bytes that wait for room in the input lane.
     size_t pendingInputOffset { 0 };    ///< Index of the first byte of `pendingInput` that waits for room in the input lane. The bytes before it already entered the lane.
-    jam::TerminalFIFO input;///< Input lane from the view to the TTY.
-    jam::TerminalFIFO commands;///< Command names from the shell to the view.
-    jam::TerminalFIFO gridEvents;///< @brief Carries the grid events from handleAsyncUpdate() to setGridEvents().
-    jam::TerminalFIFO images;///< Lane of the image records from the decoder to the swap. The decoder writes it, and writePendingData() consumes it through the swap.
+    jam::ByteFIFO input;///< Input lane from the view to the TTY.
+    jam::ByteFIFO commands;///< Command names from the shell to the view.
+    jam::ByteFIFO gridEvents;///< @brief Carries the grid events from handleAsyncUpdate() to setGridEvents().
+    jam::ByteFIFO images;///< Lane of the image records from the decoder to the swap. The decoder writes it, and writePendingData() consumes it through the swap.
     juce::AbstractFifo liveSlots { jam::TerminalSwap::numLiveSlots };///< Lane of the live slots. The decoder fills a slot through the swap, and the text editor getter hands the lane to the reader, which takes a ready slot.
     const std::array<juce::Identifier, 2> gridEventTypes { Id::gridStart, Id::removedGridStart };    ///< The two identifiers select the list update of each index. The position of each identifier is the index that its event writes to `gridEvents`. Index 0 appends a grid start. Index 1 removes the grid start at a line.
     jam::TerminalProcessor
