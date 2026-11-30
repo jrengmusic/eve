@@ -52,10 +52,11 @@ int TerminalMemoryTTY::getDefaultBufferSize() const noexcept
     return tty->getDefaultBufferSize();
 }
 
-void TerminalMemoryTTY::close()
+int TerminalMemoryTTY::close()
 {
-    tty->close();
+    const auto result { tty->close() };
     recorded.reset();
+    return result;
 }
 
 int TerminalMemoryTTY::read (char* buf, int maxBytes)

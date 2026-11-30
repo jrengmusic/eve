@@ -49,7 +49,7 @@ public:
                const juce::StringPairArray& environment) override;
 
     /** @brief Closes the platform TTY. */
-    void close() override;
+    int close() override;
 
     /**
      * @brief Returns the buffer size of the platform TTY.

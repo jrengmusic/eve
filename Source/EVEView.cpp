@@ -1,6 +1,139 @@
 #include "EVEView.h"
 #include "ShellIntegration.h"
 
+static std::optional<int> getActiveGridLine (const jam::TextEditor& editor, const juce::ValueTree& lists)
+{
+    const auto gridStart { static_cast<juce::int64> (lists.getProperty (Id::activeGridStart)) };
+
+    if (lists.getNumChildren() > 0 and editor.hasGridLine (gridStart))
+        return editor.getGridLine (gridStart);
+
+    return std::nullopt;
+}
+
+static juce::juce_wchar getLinkLabel (const juce::String& name, const jam::HashSet<juce::juce_wchar>& used)
+{
+    static constexpr const char* const allLetters { "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ" };
+
+    const auto source { name + juce::String { allLetters } };
+
+    for (auto character { source.getCharPointer() }; not character.isEmpty(); ++character)
+        if (juce::CharacterFunctions::isLetter (*character) and *character <= Chars::lowerZ and not used.contains (*character)) return *character;
+
+    return Chars::nullCharacter;
+}
+
+static int getLinkLabelColumn (const jam::AttributedString& cells, juce::Range<int> run, const juce::String& name, juce::juce_wchar label)
+{
+    const auto nameStart { juce::jmax (run.getStart(), run.getEnd() - name.length()) };
+
+    for (int column { nameStart }; column < run.getEnd(); ++column)
+        if (cells.getCodepoint (column) == static_cast<char32_t> (label)) return column;
+
+    return run.getStart();
+}
+
+template <typename Callback>
+static bool applyToLinkLabels (const jam::TextEditor& editor, const juce::ValueTree& lists, Callback&& callback)
+{
+    const auto page { static_cast<int> (editor.getValueTree().getProperty (Id::page)) };
+    int linkPage { 0 };
+    jam::HashSet<juce::juce_wchar> used;
+
+    if (const auto line { getActiveGridLine (editor, lists) }; line.has_value())
+    {
+        const auto& cells { editor.getCells (*line) };
+        const auto& links { cells.getLinks() };
+
+        for (const auto& [run, ordinal] : cells.getLinkRuns())
+        {
+            const auto& link { links.at (ordinal) };
+            const auto fileName { juce::URL { link.uri }.getFileName() };
+            const auto name { fileName.isNotEmpty() ? fileName : link.uri };
+            auto label { getLinkLabel (name, used) };
+
+            if (label == Chars::nullCharacter and not used.empty())
+            {
+                ++linkPage;
+                used.clear();
+                label = getLinkLabel (name, used);
+            }
+
+            if (label != Chars::nullCharacter)
+                used.insert (label);
+
+            if (label != Chars::nullCharacter and linkPage == page and callback (juce::Point<int> { getLinkLabelColumn (cells, run, name, label), *line }, label)) return true;
+        }
+    }
+
+    return false;
+}
+
+static void setViewToList (jam::TextEditor& editor, const juce::ValueTree& lists)
+{
+    if (const auto line { getActiveGridLine (editor, lists) }; line.has_value())
+        editor.setViewToBounds (editor.getCellBounds (*line, 0));
+}
+
+static void setActiveGridStart (juce::ValueTree lists, int direction)
+{
+    const auto target { lists.getChild (lists.indexOf (lists.getChildWithProperty (Id::value, lists.getProperty (Id::activeGridStart))) + direction) };
+
+    if (target.isValid())
+        lists.setProperty (Id::activeGridStart, target.getProperty (Id::value), nullptr);
+}
+
+static bool setOpenKey (jam::TextEditor& editor, const juce::ValueTree& lists, const juce::KeyPress& key)
+{
+    const auto isModified { key.getModifiers().isCtrlDown() or key.getModifiers().isCommandDown() };
+    const auto isPageKey { not isModified and key.getKeyCode() == juce::KeyPress::tabKey };
+    juce::Point<int> cell;
+    const auto isLabel { not isPageKey and not isModified and applyToLinkLabels (editor, lists, [&cell, character = key.getTextCharacter()] (juce::Point<int> link, juce::juce_wchar label)
+    {
+        cell = link;
+        return label == character;
+    }) };
+
+    if (isPageKey)
+    {
+        auto editorState { editor.getValueTree() };
+        editorState.setProperty (Id::page, static_cast<int> (editorState.getProperty (Id::page)) + 1, nullptr);
+
+        if (not applyToLinkLabels (editor, lists, [] (juce::Point<int>, juce::juce_wchar) { return true; }))
+            editorState.setProperty (Id::page, 0, nullptr);
+
+        editor.repaint();
+    }
+
+    if (isLabel)
+    {
+        editor.setModeToDefault();
+        editor.setLink (cell);
+    }
+
+    return isPageKey or isLabel;
+}
+
+static void paintOpenMode (juce::Graphics& g, const jam::TextEditor& editor, const juce::ValueTree& lists)
+{
+    if (const auto line { getActiveGridLine (editor, lists) }; line.has_value())
+        editor.paintLineHighlight (g, *line);
+
+    g.setFont (juce::Font { editor.getStyle().getMonoBoldFont() });
+
+    applyToLinkLabels (editor, lists, [&editor, &g] (juce::Point<int> cell, juce::juce_wchar label)
+    {
+        const auto bounds { editor.getCellBounds (cell.y, cell.x) };
+
+        g.setColour (editor.findColour (jam::TextEditor::linkLabelBackgroundColourId));
+        g.fillRect (bounds);
+        g.setColour (editor.findColour (jam::TextEditor::linkLabelTextColourId));
+        g.drawText (juce::String::charToString (label), bounds, juce::Justification::centred, false);
+
+        return false;
+    });
+}
+
 EVEView::EVEView (jam::AudioModel& newModel,
                   jam::PluginEditorLayout& newLayout,
                   juce::AudioProcessor& processorToConnectTo)
@@ -139,6 +272,19 @@ void EVEView::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Ident
 {
     if (tree.hasType (jam::Format::toType (Id::terminal)) and terminalEvents.contains (property))
         terminalEvents.get (property, tree);
+
+    if (tree.hasType (jam::Format::toType (Id::gridStarts)) and property == Id::activeGridStart)
+    {
+        applyToTextEditors ([&tree] (jam::TextEditor& editor)
+        {
+            if (editor.getMode() == map::EditorMode::open)
+            {
+                editor.getValueTree().setProperty (Id::page, 0, nullptr);
+                setViewToList (editor, tree);
+                editor.repaint();
+            }
+        });
+    }
 
     jam::PluginEditor::valueTreePropertyChanged (tree, property);
 }
@@ -415,6 +561,26 @@ void EVEView::registerCallbacks()
                                  jam::MessageBox::historyCleared (&editor);
                                  editor.clearHistory();
                              });
+
+    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::open),
+                             [] (const juce::String&, juce::Component& c)
+                             {
+                                 static_cast<EVEView&> (c).applyToTextEditors ([] (jam::TextEditor& editor) { editor.setMode (map::EditorMode::open); });
+                             });
+
+    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::listDown),
+                             [] (const juce::String&, juce::Component& c)
+                             {
+                                 static constexpr int nextEntry { 1 };
+                                 setActiveGridStart (static_cast<EVEView&> (c).getGridStarts(), nextEntry);
+                             });
+
+    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::listUp),
+                             [] (const juce::String&, juce::Component& c)
+                             {
+                                 static constexpr int previousEntry { -1 };
+                                 setActiveGridStart (static_cast<EVEView&> (c).getGridStarts(), previousEntry);
+                             });
 }
 
 void EVEView::initialiseView()
@@ -426,11 +592,51 @@ void EVEView::initialiseView()
 
     view = jam::ViewEditor::create<jam::MarkdownDocument> (model, *theme, terminalProcessor.userInterfaceGetters, terminalProcessor.chainEvents, files::viewLayout, viewBounds.getWidth(), viewBounds.getHeight());
     addAndMakeVisible (view.get());
+    registerOpenMode();
+}
+
+void EVEView::registerOpenMode()
+{
+    applyToTextEditors ([this] (jam::TextEditor& editor)
+    {
+        editor.setModeColour (map::EditorMode::open, jam::TextEditorStatusBar::openColourId);
+        editor.registerMode (map::EditorMode::open,
+                             [this] (jam::TextEditor& target, const juce::KeyPress& key)
+                             {
+                                 auto terminal { getTerminalState() };
+
+                                 if (not setOpenKey (target, getGridStarts(), key))
+                                     commandManager->invokeKey (key, terminal, false);
+
+                                 return true;
+                             },
+                             {},
+                             true,
+                             false,
+                             [this] (jam::TextEditor& target)
+                             {
+                                 target.getValueTree().setProperty (Id::page, 0, nullptr);
+                                 setViewToList (target, getGridStarts());
+                             },
+                             [this] (juce::Graphics& g, const jam::TextEditor& target)
+                             {
+                                 paintOpenMode (g, target, getGridStarts());
+                             });
+    });
+}
+
+juce::ValueTree EVEView::getGridStarts() const
+{
+    return getTerminalState().getChildWithName (jam::Format::toType (Id::gridStarts));
 }
 
 juce::ValueTree EVEView::getViewDefaultKeys() const
 {
     auto keys { jam::TextEditor::getDefaultKeys() };
+    keys.appendChild (juce::ValueTree { Id::open, { { Id::value, "o" }, { Id::mode, "terminal" }, { Id::layer, "prefix" } } }, nullptr);
+    keys.appendChild (juce::ValueTree { Id::listDown, { { Id::value, "ctrl+shift+j" }, { Id::mode, "open" }, { Id::layer, "" } } }, nullptr);
+    keys.appendChild (juce::ValueTree { Id::listUp, { { Id::value, "ctrl+shift+k" }, { Id::mode, "open" }, { Id::layer, "" } } }, nullptr);
+    keys.appendChild (juce::ValueTree { Id::defaultMode, { { Id::value, "escape" }, { Id::mode, "open" }, { Id::layer, "" } } }, nullptr);
     getEVEProcessor().applyRule (Id::keys, [] (juce::ValueTree&) {}, keys);
     return keys;
 }

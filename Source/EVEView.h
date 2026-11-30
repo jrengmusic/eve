@@ -160,6 +160,7 @@ private:
      * A change of a property of the `terminal` tree runs the handler of `terminalEvents` for that property, when a handler exists.
      * The handlers cover `Id::numCommands`, `Id::numGridEvents`, `Id::clipboard`, `Id::shellExited`, `Id::shellNotFound`, `Id::zoom`, `Id::width`, `Id::height`,
      * `Id::firstLine`, `Id::markdownFile`, and, when `JAM_USING_PROFILER` is set, `Id::numPrompts`.
+     * A change of `Id::activeGridStart` on the `gridStarts` tree while an editor is in `open` mode resets `Id::page`, scrolls to the active list, and repaints the editor.
      *
      * The base class gets every change.
      *
@@ -178,7 +179,7 @@ private:
     void initialiseRegistry() override;
 
     /**
-     * @brief Builds the view from the markdown view layout and the getters and events of the terminal processor, then adds the view.
+     * @brief Builds the view from the markdown view layout and the getters and events of the terminal processor, adds the view, and registers EVE's `open` mode.
      *
      * The bounds come from jam::ViewEditor::getViewBounds, applied to the `width` and `height` rows of the terminal tree and the `zoom` row.
      * resized() uses the same function. The view is built with that explicit size.
@@ -211,8 +212,9 @@ private:
     /**
      * @brief Returns the default keys of the text editor for the view commands.
      *
-     * The keys come from jam::TextEditor::getDefaultKeys(). The call then passes them to the
-     * processor through `applyRule (Id::keys, ...)` with an empty callback.
+     * The keys start from `jam::TextEditor::getDefaultKeys()`, append EVE's `open`, `listDown`, `listUp`,
+     * and open-mode `defaultMode` bindings, and then pass the sheet to the processor through
+     * `applyRule (Id::keys, ...)` with an empty callback.
      *
      * @return The default key sheet of the text editor.
      */
@@ -256,6 +258,7 @@ private:
      * The zoomReset command sets the zoom row to 1.0 through setZoom().
      * The message callback shows the message of the message component state when its text is not empty.
      * The history capacity callback shows the history-cleared message box and runs clearHistory().
+     * The `open`, `listDown`, and `listUp` callbacks enter `open` mode and step `Id::activeGridStart` through the `gridStarts` tree.
      */
     void registerCallbacks();
 
@@ -400,6 +403,12 @@ private:
      * When `JAM_USING_PROFILER` is set, the `numPrompts` handler repaints the view when the count is 1, and it sets the `Id::promptPainted` callback of the processor.
      */
     void registerTerminalEvents();
+
+    /** @brief Registers EVE's `open` mode and status bar colour on each `jam::TextEditor` of the view. */
+    void registerOpenMode();
+
+    /** @brief Returns the `gridStarts` child tree of the terminal state. */
+    juce::ValueTree getGridStarts() const;
 
 #if JAM_USING_PROFILER
     std::optional<jam::Profiler::Zone> editorDelete;

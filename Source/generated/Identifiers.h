@@ -101,6 +101,9 @@ struct CommandId : public jam::Bimap<int, juce::Identifier>
             { zoomOut,   juce::Identifier { "zoomOut" } },
             { zoomReset, juce::Identifier { "zoomReset" } },
             { settings,  juce::Identifier { "settings" } },
+            { open,      juce::Identifier { "open" } },
+            { listDown,  juce::Identifier { "listDown" } },
+            { listUp,    juce::Identifier { "listUp" } },
     } } {}
 
     enum value : int
@@ -112,6 +115,9 @@ struct CommandId : public jam::Bimap<int, juce::Identifier>
         zoomOut   = 0x460002c,
         zoomReset = 0x460002d,
         settings  = 0x460002e,
+        open      = 0x460002f,
+        listDown  = 0x4600030,
+        listUp    = 0x4600031,
     };
 
     static CommandId* getInstance() noexcept
