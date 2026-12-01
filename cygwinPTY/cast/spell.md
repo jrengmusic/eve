@@ -48,7 +48,7 @@
 | - [list]: @project-info:user module          |                      | - [list]: @cmake:link              |              |
 | - [list]: @project-info:pack                 |                      | - [list]: @cmake:pack-value        |              |
 |                                              |                      | - patched-juce: @juce:patched-juce |              |
-| - [list]: @modules:submodule:module=patch    |                      | - [list]: @juce:patch              |              |
+| - [list]: @modules:patch                     |                      | - [list]: @juce:patch              |              |
 +----------------------------------------------+----------------------+------------------------------------+--------------+
 | > - [list]: @project-info:project info       |                      | @code:namespace                    | @ProjectInfo |
 |                                              |                      | - macro: #pragma once              |              |

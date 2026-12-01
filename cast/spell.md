@@ -98,7 +98,7 @@
 |                                                              |                           | - install-copy-win: @cmake:install-copy-win      |                    |
 |                                                              |                           | - install-file-win: @cmake:install-file-win      |                    |
 |                                                              |                           | - patched-juce: @juce:patched-juce               |                    |
-| - [list]: @modules:submodule:module=patch                    |                           | - [list]: @juce:patch                            |                    |
+| - [list]: @modules:patch                                     |                           | - [list]: @juce:patch                            |                    |
 +--------------------------------------------------------------+---------------------------+--------------------------------------------------+--------------------+
 | - [list]: @project-info:cmake                                |                           | @cmake:cygwin-pty-bundle                         | @CygwinPtyBundle   |
 +--------------------------------------------------------------+---------------------------+--------------------------------------------------+--------------------+
