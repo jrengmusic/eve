@@ -53,6 +53,8 @@ public:
      */
     ~EVETerminalProcessor() override;
 
+    jam::Model& getModel() noexcept;
+
     /**
      * @brief Stops the clock, then opens the TTY and the clock when the window size is valid.
      *
@@ -106,6 +108,8 @@ public:
      */
     void applyCommands (const std::function<void (const juce::Identifier&)>& callback);
 
+    void applyFinderRequests (const std::function<void (std::string_view)>& callback);
+
     /**
      * @brief Applies the grid events of the gridEvents lane to the gridStarts child of state.
      *
@@ -135,6 +139,8 @@ public:
      */
     void setOpenCommand (std::string_view command, std::string_view path);
 
+    void setFinderReport (int status, const juce::String& key, const juce::String& selection);
+
     /**
      * @brief Returns the paths quoted for the shell in the `shell` row of `state`, joined by one space.
      * @param paths  The absolute paths.
@@ -151,7 +157,7 @@ public:
 #endif
 
     jam::ViewManager::Getters
-        userInterfaceGetters;///< Getters for the view. The constructor adds the text editor getter and a `previewComponent` getter. The `previewComponent` getter, keyed by `images`, gives the swap and the Model. The text editor getter, keyed by `winsize`, flushes the Model lane, triggers the async update when synchronized output is off, gives the swap, the live slots and the Model, and runs setPendingInput().
+        userInterfaceGetters;///< Getters for the view. The constructor adds the text editor getter and a `imagePreviewComponent` getter. The `imagePreviewComponent` getter, keyed by `images`, gives the swap and the Model. The text editor getter, keyed by `winsize`, flushes the Model lane, triggers the async update when synchronized output is off, gives the swap, the live slots and the Model, and runs setPendingInput().
     jam::ViewManager::Events
         chainEvents;///< Events of the chain. The outer key is the event name, and the inner key is the event ID. The constructor adds the `write` event under `terminalInput`. It passes its bytes to `addInput()`.
 
@@ -242,10 +248,10 @@ private:
     void registerGridEvents();
 
     /**
-     * @brief Adds the text editor getter keyed by the winsize type, and the `previewComponent` getter keyed by the images type.
+     * @brief Adds the text editor getter keyed by the winsize type, and the `imagePreviewComponent` getter keyed by the images type.
      *
      * The text editor getter flushes the Model lane, triggers the async update when synchronized output is off, gives the swap, the live slots lane and the Model, and runs setPendingInput().
-     * The `previewComponent` getter gives the swap and the Model.
+     * The `imagePreviewComponent` getter gives the swap and the Model.
      */
     void registerUserInterfaceGetters();
 
@@ -261,6 +267,8 @@ private:
      * @param size   Number of bytes.
      */
     void addInput (const char* bytes, int size);
+
+    static void applyToLane (jam::ByteFIFO& lane, const std::function<void (std::string_view)>& callback);
 
     /**
      * @brief Moves the bytes of `pendingInput` that fit into the input lane, then asks the device for a process.
@@ -373,6 +381,7 @@ private:
     size_t pendingInputOffset { 0 };    ///< Index of the first byte of `pendingInput` that waits for room in the input lane. The bytes before it already entered the lane.
     jam::ByteFIFO input;///< Input lane from the view to the TTY.
     jam::ByteFIFO commands;///< Command names from the shell to the view.
+    jam::ByteFIFO finderRequests;
     jam::ByteFIFO gridEvents;///< @brief Carries the grid events from handleAsyncUpdate() to setGridEvents().
     jam::ByteFIFO images;///< Lane of the image records from the decoder to the swap. The decoder writes it, and writePendingData() consumes it through the swap.
     juce::AbstractFifo liveSlots { jam::TerminalSwap::numLiveSlots };///< Lane of the live slots. The decoder fills a slot through the swap, and the text editor getter hands the lane to the reader, which takes a ready slot.

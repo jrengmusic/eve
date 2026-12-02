@@ -276,7 +276,10 @@ juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_pdf")              # Cle
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_mermaid_diagram")  # Clean-room native mermaid diagram parsing over jam::Document producing the semantic Element tree
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_markdown_graphics")# Markdown and mermaid materialisation, layout and view component
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_terminal")         # VT read-side engine, TTY, protocol
+juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_fuzzy")            # Fuzzy search and fzf-algorithm matching engine
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_profiler")         # Profiler zones — per-thread rings drained to durations per zone
+juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_subprocess")       # JAM Subprocess
+juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_finder")           # JAM Finder
 
 message(STATUS "CAST: user modules added from ${CAST_USER_MODULE_PATH}")
 
@@ -426,7 +429,10 @@ target_link_libraries(${PROJECT_NAME}
         jam_mermaid_diagram
         jam_markdown_graphics
         jam_terminal
+        jam_fuzzy
         jam_profiler
+        jam_subprocess
+        jam_finder
     PUBLIC
         juce::juce_recommended_config_flags
 )

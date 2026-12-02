@@ -6,13 +6,14 @@
 
 /**
  * @class EVEView
- * @brief Plugin editor of EVE: the terminal view and the markdown components.
+ * @brief Plugin editor of EVE: the terminal view, the markdown components and the finder.
  *
  * The view is built from the markdown view layout.
  * The view shows the `jam::TextEditor` of the terminal, and it binds the editor to the terminal processor.
  * The view runs the commands that the shell writes through the command FIFO of the terminal processor.
  * A markdown component shows a parsed document. It is added when the `markdownFile` property of the terminal tree
  * names a file that can be read, and it is removed when that property is empty.
+ * A finder shows the files of a directory in a popup, with a search bar. It is added when the `finderDirectory` property of the terminal tree names a directory, and it is removed when that property is empty.
  *
  * @par Thread contract
  * **MESSAGE THREAD** — all methods.
@@ -313,6 +314,16 @@ private:
      */
     void addMarkdown (const juce::File& file, bool shouldGrabFocus);
 
+    void addFinder (const juce::File& directory);
+
+    void showMenu (juce::Component& finder, const juce::File& directory);
+
+    void setFinderRequest (std::string_view arguments);
+
+    void invokeSink (const juce::ValueTree& finder);
+
+    int getFinderHeight (const juce::File& directory, const jam::StyleCustom& style, int availableHeight) const;
+
     /**
      * @brief Runs the callback on each text editor of the view.
      *
@@ -416,6 +427,8 @@ private:
 
     /** Shared instance of the `map::CommandId` map. */
     jam::SharedInstance<map::CommandId> commandId { std::in_place };
+    jam::SharedInstance<map::MatrixCommandId> matrixCommandId { std::in_place };
+    jam::SharedInstance<map::FinderCommandId> finderCommandId { std::in_place };
 
     /** Command manager of the view. It registers the commands of the view and matches the key presses against the key sheet from addCommands(). */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
@@ -424,6 +437,9 @@ private:
     jam::MessageOverlay messageOverlay;
 
     jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> terminalEvents;    ///< Handlers of the `terminal` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
+    jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> sinks;
+    jam::FinderIndex finderIndex { getTerminalProcessor().getModel(), Id::cacheName };
+
     /** @brief Styles of the ephemeral components. Each style is owned here and cleared with the components. */
     jam::Owner<jam::StyleCustom> ephemeralStyles;
 

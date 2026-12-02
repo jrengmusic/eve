@@ -52,6 +52,21 @@ function eve {
             $arguments = if ($Options) { ";$Options" } else { '' }
             $Host.UI.Write("$([char]27)]1337;EVE;preview;inline=1;width=$width;height=$height$arguments;path=$(_eve_encode $path)`a")
         }
-        default { [Console]::Error.WriteLine("eve: unknown command '$Subcommand'; use command or preview"); $global:LASTEXITCODE = 1 }
+        'finder' {
+            $request = (@($Argument, $Options) + $args | Where-Object { $_ } | ForEach-Object {
+                $key, $value = $_ -split '=', 2
+                if ($key -eq 'dir') { $value = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($value) }
+                ";$key=$(_eve_encode $value)"
+            }) -join ''
+            $Host.UI.Write("$([char]27)]1337;EVE;finder$request`a")
+            $reply = ''
+            do { $char = [Console]::ReadKey($true).KeyChar; $reply += $char } while ($char -ne [char]7)
+            if ($reply -match 'status=(\d+);key=([^:]*):([^\a]*)') {
+                if ((@($Argument, $Options) + $args) -match '^expect=') { [Console]::Out.WriteLine([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[2]))) }
+                [Console]::Out.Write([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[3])))
+                $global:LASTEXITCODE = [int]$Matches[1]
+            }
+        }
+        default { [Console]::Error.WriteLine("eve: unknown command '$Subcommand'; use command, preview or finder"); $global:LASTEXITCODE = 1 }
     }
 }

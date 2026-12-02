@@ -31,6 +31,7 @@ extern const juce::Identifier args;
 extern const juce::Identifier recordCapacity;
 extern const juce::Identifier button;
 extern const juce::Identifier numCommands;
+extern const juce::Identifier numFinderRequests;
 extern const juce::Identifier numGridEvents;
 extern const juce::Identifier deviceClock;
 extern const juce::Identifier launchPrompt;
@@ -54,7 +55,7 @@ extern const juce::Identifier editorDelete;
 extern const juce::Identifier historyCapacity;
 extern const juce::Identifier openWith;
 extern const juce::Identifier pluginState;
-extern const juce::Identifier previewComponent;
+extern const juce::Identifier imagePreviewComponent;
 extern const juce::Identifier profiler;
 extern const juce::Identifier runtime;
 extern const juce::Identifier selector;
@@ -63,15 +64,16 @@ extern const juce::Identifier shellIntegration;
 extern const juce::Identifier msysRuntime;
 extern const juce::Identifier cygwinRuntime;
 extern const juce::Identifier shellNotFound;
-extern const juce::Identifier terminalInput;
-extern const juce::Identifier textEditor;
 extern const juce::Identifier startDirectory;
 extern const juce::Identifier zoom;
 extern const juce::Identifier zoomStep;
+extern const juce::Identifier finderDirectory;
+extern const juce::Identifier finderRows;
 extern const juce::String     failNoOpenFile;
 extern const juce::String     failShellExited;
 extern const juce::String     failShellNotFound;
 extern const juce::String     shellVariable;
+extern const juce::String     cacheName;
 extern const juce::String     defaultShell;
 extern const juce::String     defaultShellWindows;
 extern const juce::String     defaultMsysRuntime;
@@ -94,9 +96,7 @@ namespace map
 struct CommandId : public jam::Bimap<int, juce::Identifier>
 {
     CommandId() : jam::Bimap<int, juce::Identifier> { {
-            { openFile,  juce::Identifier { "openFile" } },
             { markdown,  juce::Identifier { "markdown" } },
-            { dismiss,   juce::Identifier { "dismiss" } },
             { zoomIn,    juce::Identifier { "zoomIn" } },
             { zoomOut,   juce::Identifier { "zoomOut" } },
             { zoomReset, juce::Identifier { "zoomReset" } },
@@ -104,13 +104,12 @@ struct CommandId : public jam::Bimap<int, juce::Identifier>
             { open,      juce::Identifier { "open" } },
             { listDown,  juce::Identifier { "listDown" } },
             { listUp,    juce::Identifier { "listUp" } },
+            { finder,    juce::Identifier { "finder" } },
     } } {}
 
     enum value : int
     {
-        openFile  = 0x4600028,
         markdown  = 0x4600029,
-        dismiss   = 0x460002a,
         zoomIn    = 0x460002b,
         zoomOut   = 0x460002c,
         zoomReset = 0x460002d,
@@ -118,6 +117,7 @@ struct CommandId : public jam::Bimap<int, juce::Identifier>
         open      = 0x460002f,
         listDown  = 0x4600030,
         listUp    = 0x4600031,
+        finder    = 0x4600032,
     };
 
     static CommandId* getInstance() noexcept

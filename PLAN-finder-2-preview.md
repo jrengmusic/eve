@@ -8,7 +8,7 @@
 
 ## Overview
 
-The current image painter takes its true name, `ImagePreviewComponent`. A new `PreviewComponent` hosts one content, picked by direct lookup. Image content scales to fit, and all other content scrolls. Image metadata renders through `MarkdownComponent` front matter. The terminal image overlay becomes ephemeral.
+The current image painter takes its true name, `ImagePreviewComponent`. A new `PreviewComponent` hosts one content, picked by direct lookup. Image content scales to fit, and all other content scrolls. Image metadata renders through the read-only `jam::TextEditor` front matter. The terminal image overlay becomes ephemeral.
 
 ## Language / Framework Constraints
 
@@ -22,7 +22,7 @@ The current image painter takes its true name, `ImagePreviewComponent`. A new `P
 - `bindTo` adds it to the TextEditor content (`jam_PreviewComponent.cpp:263-267`, `jam_TextEditor.cpp:113-116`). `bindToImages` takes any images tree (`:288-292`).
 - `TextEditor::setImageBox` writes a box (`jam_TextEditor.cpp:1329-1335`). `setPreviewBounds` writes the `eve preview` box (`:1337-1362`).
 
-**References, by LSP:** `jam::PreviewComponent`: 45 in 4 files (`jam_PreviewComponent.h`, `.cpp`, `EVEView.cpp:286`, `jam_FilePreview.h:59`). `jam::FilePreview`: 10 in 3 files (`jam_FilePreview.h`, `.cpp`, `EVEView.cpp:668`, `:724`; Part 1 removes the two EVE lines). Data: `component.md:10`, `eve/cast/identifiers.md:34`. The LSP index reaches `end/Source` (the `Id::cwd` references list `ENDView.cpp:191`), so these counts cover END.
+**References:** EVE registers the painter at `EVEView.cpp:453` (`r.registerComponent<jam::PreviewComponent> (Id::previewComponent)`). `jam::FilePreview` holds a `PreviewComponent` (`jam_FilePreview.h:57`). Data: `component.md:10`, `eve/cast/identifiers.md:74`.
 
 **Metadata:**
 - `MarkdownDocument::addProperties (NamedValueSet)` adds the block as the first child of the root (`jam_MarkdownDocument.h:453-462`, `.cpp:1349-1357`).
@@ -30,9 +30,9 @@ The current image painter takes its true name, `ImagePreviewComponent`. A new `P
 - Metrics come from the sheet (`jam/resources/markdown.css:235-245`).
 - `FilePreview` already builds the rows: `getFileProperties` gives size, type, created and modified (`jam_FilePreview.cpp:11-22`).
 
-**Ephemeral overlay:** view-table row 1 builds the painter with the view (`component.md:10`). `addBindings` calls `bindTo` for a row with `primary` (`jam_ViewManager.cpp:262-270`). Part 1 gives EVEView its `ephemerals`.
+**Ephemeral overlay:** view-table row 1 builds the painter with the view (`component.md:10`). `addBindings` calls `bindTo` for a row with `primary` (`jam_ViewManager.cpp:262-270`). EVEView owns its ephemerals (`EVEView.h:428-431`).
 
-**Whelmed style:** Part 1, Step 3. `FilePreview` takes the LookAndFeel from the markdown component today (`EVEView.cpp:670-673`, removed in Part 1); the host takes its style from its owner.
+**Style:** the host takes its style from its owner.
 
 **New names (ARCHITECT's):** `ImagePreviewComponent`, `FilePreviewComponent`, `PreviewComponent`. `setContent` follows `juce::SidePanel::setContent` (`PLAN-Grand-Scheme.md:825`).
 
@@ -45,7 +45,7 @@ Each step is validated by COUNSELOR before proceeding to the next — against MA
 ### Step 1: Rename the image painter
 **Scope:** `jam/jam_gui/widgets/jam_PreviewComponent.h`, `.cpp` (rename to `jam_ImagePreviewComponent.*`), `jam/jam_gui/jam_gui.h`, `.cpp`, `jam/jam_markdown_graphics/component/jam_FilePreview.h`, `eve/Source/EVEView.cpp:286`, `eve/Source/layout/component.md:10`, `eve/cast/identifiers.md:34`, `jam_TextEditor.h:190` prose
 **Action:** `jam::PreviewComponent` becomes `jam::ImagePreviewComponent`. The row type and `Id::previewComponent` become `imagePreviewComponent`. Behaviour does not change.
-**Validation:** Ruling 22. LSP `findReferences` on the old name gives nothing. `carol apply` runs any scripted edit.
+**Validation:** Ruling 22. LSP `findReferences` on the old name gives nothing. `saw` runs any scripted edit.
 
 ### Step 2: Rename the file preview
 **Scope:** `jam/jam_markdown_graphics/component/jam_FilePreview.h`, `.cpp` (rename to `jam_FilePreviewComponent.*`), `jam/jam_markdown_graphics/jam_markdown_graphics.h`, `.cpp`
@@ -59,7 +59,7 @@ Each step is validated by COUNSELOR before proceeding to the next — against MA
 
 ### Step 4: The contents
 **Scope:** `jam/jam_markdown_graphics/component/jam_FilePreviewComponent.h`, `.cpp`
-**Action:** `FilePreviewComponent` keeps its image box and its `MarkdownComponent` (`jam_FilePreview.h:56-62`, `.cpp:80-93`). A `.md` file no longer reaches it, because the lookup of Step 6 gives `MarkdownComponent` directly. It shows an image with metadata, or the metadata and the fenced text of a text file (`.cpp:54-78`), or the metadata of binary content (`SPEC.md:431`).
+**Action:** `FilePreviewComponent` keeps its image box and its read-only `jam::TextEditor` (`jam_FilePreview.h:57-60`). A `.md` file no longer reaches it, because the lookup of `PLAN-fuzzy-finder.md` Step 8 gives the read-only `jam::TextEditor` of the markdown style directly. It shows an image with metadata, or the metadata and the fenced text of a text file, or the metadata of binary content (`SPEC.md:745-747`).
 **Validation:** ARCHITECT selected *"Painter plus markdown"*. `ImagePreviewComponent` scales to fit and plays a GIF (`SPEC.md:434-435`, ruling 26).
 
 ### Step 5: The metadata rows
@@ -77,24 +77,22 @@ Each step is validated by COUNSELOR before proceeding to the next — against MA
 
 **Validation:** ARCHITECT: *"colourId better, the data is free. closed table mean the slots fixed but still configurable for any svg / codepoints just like colour and font"*. A slot is selected by the property type, as today (`jam/cast/markdown.md:147-149`). COUNSELOR reads how the sheet value form separates a codepoint from an SVG name before delegation; `@font-face` `src` is the nearest form (`style.css:44-46`).
 
-### Step 6: The lookup
-**Scope:** `eve/Source/EVEView.h`, `.cpp`
-**Action:** A `jam::Function::Map` named for what it yields (NAMES Rule 7, Rule 8) maps a file to its content: a `.md` file to `MarkdownComponent`, any other file to `FilePreviewComponent`. The call site in Part 8 uses it.
-**Validation:** MANIFESTO **L**: *"Replace with direct lookup."* The test for an image stays inside `FilePreviewComponent` (`jam_FilePreview.cpp:36`).
+### Step 6: The lookup — moved
+**Moved to `PLAN-fuzzy-finder.md` Step 8.** Its call site was Part 8, which the FuzzyFinder rulings replaced. The lookup lives in `FinderComponent`, its one call site (CODING.md *"Narrowest scope that holds every use"*).
 
 ### Step 7: The overlay becomes ephemeral
 **Scope:** `eve/Source/layout/component.md`, `eve/Source/EVEView.h`, `.cpp`
 **Action:** Row 1 leaves the table. A listener on the `images` tree (`jam_TextEditor.cpp:93`) creates the `ImagePreviewComponent` with `registry->make` on the first box, calls `bindTo` and `bindToImages`, and destroys it when the tree has no child.
-**Validation:** Ruling 18: *"only being created, layout on demand"*. The carried checks of PLAN-1 run again (tracker). `eve preview` and the third-party lanes write the same tree (`jam_TextEditor.cpp:1337-1362`).
+**Validation:** Ruling 18: *"only being created, layout on demand"*. The carried checks of the tracker run again. `eve preview` and the third-party lanes write the same tree (`jam_TextEditor.cpp:1337-1362`).
 
 ### Step 8: Hand over, audit, doxygen
-**Action:** As Part 1, Step 8.
+**Action:** ARCHITECT builds and tests. @Auditor runs once. @Pathfinder does the doxygen pass.
 
 ## Acceptance (ARCHITECT builds and tests)
 
-1. The PLAN-1 carried checks (tracker) pass with the renamed and ephemeral painter.
+1. The carried checks of the tracker pass with the renamed and ephemeral painter.
 2. With no image on screen, no painter exists: a read of the component tree in `DebugModelMonitor` shows no child.
-3. Part 8 exercises the host and the lookup.
+3. `PLAN-fuzzy-finder.md` Steps 8 and 9 exercise the host and the lookup.
 
 ## BLESSED Alignment
 

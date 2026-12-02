@@ -37,6 +37,11 @@ EVETerminalProcessor::EVETerminalProcessor (juce::AudioProcessor& processorToUse
 
 EVETerminalProcessor::~EVETerminalProcessor() = default;
 
+jam::Model& EVETerminalProcessor::getModel() noexcept
+{
+    return state;
+}
+
 #if JAM_USING_PROFILER
 juce::File EVETerminalProcessor::getManifestFile()
 {
@@ -192,6 +197,26 @@ void EVETerminalProcessor::registerEvents()
             }
         });
 
+    events.add<const char*, int> (
+        Id::finderRequest,
+        [this] (const juce::Identifier&, const char* request, int size)
+        {
+            const auto numBytes { size + nullTerminatorBytes };
+
+            if (numBytes <= finderRequests.getFreeSpace())
+            {
+                finderRequests.write (request, static_cast<size_t> (size));
+                finderRequests.writeByte (static_cast<char> (Chars::nullCharacter));
+                finderRequests.flush();
+                state.storeValue (
+                    terminalTag,
+                    Id::numFinderRequests,
+                    state.getParameter<jam::Parameter<int>> (terminalTag, Id::numFinderRequests)
+                            ->getValue()
+                        + 1);
+            }
+        });
+
     for (const auto& id : { Id::preview, Id::title, Id::foregroundProcess, Id::cwd })
         events.add<const char*, int> (
             id,
@@ -271,7 +296,12 @@ void EVETerminalProcessor::registerImageEvents()
 void EVETerminalProcessor::applyCommands (
     const std::function<void (const juce::Identifier&)>& callback)
 {
-    commands.applyPendingData (
+    applyToLane (commands, [&callback] (std::string_view name) { callback (juce::Identifier { jam::Strings::fromView (name) }); });
+}
+
+void EVETerminalProcessor::applyToLane (jam::ByteFIFO& lane, const std::function<void (std::string_view)>& callback)
+{
+    lane.applyPendingData (
         [&callback] (const char* data, int size)
         {
             const char* const end { data + size };
@@ -283,13 +313,17 @@ void EVETerminalProcessor::applyCommands (
                     name, end, static_cast<char> (Chars::nullCharacter)) };
 
                 jassert (terminator != end);
-                callback (juce::Identifier { juce::String::CharPointerType (name),
-                                             juce::String::CharPointerType (terminator) });
+                callback (std::string_view { name, static_cast<size_t> (terminator - name) });
                 name = terminator + nullTerminatorBytes;
             }
 
             return size;
         });
+}
+
+void EVETerminalProcessor::applyFinderRequests (const std::function<void (std::string_view)>& callback)
+{
+    applyToLane (finderRequests, callback);
 }
 
 void EVETerminalProcessor::setGridEvents()
@@ -374,7 +408,7 @@ void EVETerminalProcessor::registerUserInterfaceGetters()
                 setPendingInput();
             });
 
-    userInterfaceGetters[Id::previewComponent].add<jam::TerminalSwap*&, const jam::Model*&> (
+    userInterfaceGetters[Id::imagePreviewComponent].add<jam::TerminalSwap*&, const jam::Model*&> (
         jam::Format::toType (Id::images),
         [this] (const juce::Identifier&, jam::TerminalSwap*& output, const jam::Model*& stateOutput)
         {
@@ -436,6 +470,13 @@ void EVETerminalProcessor::setOpenCommand (std::string_view command, std::string
     ShellIntegration::appendPath (line, state.state.getProperty (Id::shell).toString(), path);
     jam::Format::appendUtf8 (line, Chars::carriageReturn);
     addInput (line.data(), static_cast<int> (line.size()));
+}
+
+void EVETerminalProcessor::setFinderReport (int status, const juce::String& key, const juce::String& selection)
+{
+    juce::MemoryOutputStream reply;
+    jam::TerminalProcessor::setFinderReport (status, key, selection, reply);
+    addInput (static_cast<const char*> (reply.getData()), static_cast<int> (reply.getDataSize()));
 }
 
 std::string EVETerminalProcessor::getQuotedPaths (const juce::StringArray& paths) const
@@ -592,6 +633,7 @@ void EVETerminalProcessor::audioDeviceAboutToStart (juce::AudioIODevice*)
 #endif
         input.prepare (virtualBlockSize);
         commands.prepare (virtualBlockSize);
+        finderRequests.prepare (virtualBlockSize);
         gridEvents.prepare (virtualBlockSize);
         terminalProcessor.prepare (virtualBlockSize);
     }

@@ -41,8 +41,8 @@ The specification is [SPEC.md](SPEC.md).
 
 ### Terminal
 
-- Runs `$SHELL` (zsh by default) on macOS and PowerShell on Windows, with shell integration for zsh, bash and PowerShell: OSC 7 (working folder) and OSC 133 A, C, D (prompt and command marks). EVE also handles OSC 0 and 2 (title), OSC 8 (hyperlink; a click does nothing yet), OSC 11 (background colour query), OSC 52 (clipboard write), DEC 2026 (synchronized output), XTVERSION and DECRQM. `SPEC.md` has the table.
-- History lines are kept in a record on disk; `HISTORY_CAPACITY` sets how many (10000 by default).
+- Runs `$SHELL` (zsh by default) on macOS and PowerShell on Windows, with shell integration for zsh, bash and PowerShell: OSC 7 (working folder) and OSC 133 A, C, D (prompt and command marks). EVE also handles OSC 0 and 2 (title), OSC 8 (hyperlink; a click opens it through `openFile`), OSC 11 (background colour query), OSC 52 (clipboard write), DEC 2026 (synchronized output), XTVERSION and DECRQM. `SPEC.md` has the table.
+- History lines are kept in a record on disk; the `history capacity` row of `## settings` sets how many (10000 by default).
 - Reflow belongs to the view: wrapping follows the view's own width, never the PTY window size.
 - Normal and visual modes with vim keys over the terminal content. The text editor carries its default keys, and a config row overrides a key by its command name.
 
@@ -75,8 +75,8 @@ On first launch, EVE writes its app config to `~/.config/end/eve/display.md`: di
 |---------|--------|
 | Preview column (images, GIF animation) | In progress |
 | Terminal images taken over from iTerm2, Sixel and Kitty, shown by Preview | In progress |
-| Column lists from `ls`, in OPEN mode; `ctrl+shift+j` and `ctrl+shift+k` move the column list | Planned |
-| Native Finder widget: FUZZY, BROWSE, action list, program lists | Planned |
+| Column lists from `ls`, in OPEN mode; `ctrl+shift+j` and `ctrl+shift+k` move the column list | Done |
+| FuzzyFinder at the prompt: fzf search and Finder browse | Planned |
 | Markdown files open as a full view, rendered as Whelmed renders them | In progress |
 
 ---

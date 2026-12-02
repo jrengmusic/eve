@@ -9,8 +9,8 @@
 | **Name** | EVE |
 | **Type** | JUCE Audio Plugin — Effect (Fx) |
 | **Version** | 0.0.1 (`CMakeLists.txt:62`) |
-| **Stack** | C++17, JUCE 8.0.14, JAM framework, Vulkan renderer |
-| **Formats** | Standalone, VST, VST3, AU (`CMakeLists.txt:67`) |
+| **Stack** | C++17, JUCE 8.0.17, JAM framework, Vulkan renderer |
+| **Formats** | Standalone, VST, VST3, AU (`CMakeLists.txt:75`) |
 | **Platforms** | macOS 11.0+ (x86_64 + arm64), Windows (MSVC) |
 | **Root** | `/Users/jreng/Documents/Poems/dev/eve` |
 
@@ -18,7 +18,7 @@
 
 ## Current State
 
-**Last Sprint:** see the top entry of `carol/SPRINT-LOG.md`. Plans and status: `PLAN-finder-0-tracker.md` (index, canon rulings, carried checks), with `PLAN-finder-1-markdown.md` to `PLAN-finder-10-protocol.md`.
+**Last Sprint:** see the top entry of `carol/SPRINT-LOG.md`. Plans and status: `PLAN-finder-0-tracker.md` (index, canon rulings, carried checks), `PLAN-finder-2-preview.md`, `PLAN-fuzzy-finder.md` and `PLAN-Grand-Scheme.md`.
 
 **Active ODE:** None.
 
@@ -30,17 +30,18 @@
 
 ## Layer Order & Key Source Dirs
 
-1. **JUCE 8.0.14 + patches.** Eight patches, applied in order at configure time to a cached copy (`CMakeLists.txt:124-133`). Source: `../../JUCE`.
-2. **JAM modules.** Twenty modules added with `juce_add_module` (`CMakeLists.txt`, MODULES section): core, audio_devices, debug, data_structures, dsp, gui, graphics, animation, freetype, vulkan, style, markdown, document, web, plugin_bootstrap, pdf, mermaid_diagram, markdown_graphics, terminal, profiler. Source: `../jam/`.
+1. **JUCE 8.0.17 + patches.** Twenty patches, applied in order at configure time to a cached copy (`CMakeLists.txt:143-164`). Source: `../../JUCE`.
+2. **JAM modules.** Twenty-one modules added with `juce_add_module` (`CMakeLists.txt`, MODULES section, from the `@user-module` rows of `project-info.md`): core, audio_devices, debug, data_structures, dsp, gui, graphics, animation, freetype, vulkan, style, markdown, document, web, plugin_bootstrap, pdf, mermaid_diagram, markdown_graphics, terminal, fuzzy, profiler. Source: `../jam/`.
 3. **EVE application.**
 
 | Path | Role |
 |------|------|
 | `Source/EVEProcessor.h/.cpp` | Plugin entry, state serialisation (one APVTS tree with the terminal Model child), MASTER BYPASS parameter, `prepareToPlay` / `releaseResources` told to the terminal chain, `processBlock` audio only, `prepare()` → `prepareToPlay` |
 | `Source/EVETerminalProcessor.h/.cpp` | Terminal chain on its own clock (`jam::VirtualDevice`, the chain is its `juce::AudioIODeviceCallback`): TTY (`$SHELL`), input lane, decoder (`jam::TerminalProcessor`), row ring (`jam::TerminalBuffer`), record (`jam::TerminalSwap`), and the terminal state machine (`jam::Model`, the Model lane) |
-| `Source/EVEView.h/.cpp` | Plugin editor: theme, component registry and view construction. `registerButtons` registers the buttons, `registerViewComponents` registers the TextEditor with its event binding (`bindToEvents`), `registerCallbacks` registers the UI scale, open file, markdown, dismiss, zoom in, zoom out, zoom reset, message and history capacity callbacks, and `registerTerminalEvents` dispatches the Model row changes. EVEView owns the ephemeral components and their styles (`ephemerals`, `ephemeralStyles`) |
+| `Source/EVEView.h/.cpp` | Plugin editor: theme, component registry and view construction. `registerButtons` registers the buttons, `registerViewComponents` registers the TextEditor with its event binding (`bindToEvents`) and `FinderComponent`, `registerCallbacks` registers the UI scale, open file, markdown, dismiss, zoom in, zoom out, zoom reset, message, history capacity, open, list down, list up and finder callbacks, and `registerTerminalEvents` dispatches the Model row changes. EVEView owns the ephemeral components and their styles (`ephemerals`, `ephemeralStyles`) |
+| `Source/FinderComponent.h/.cpp` | FuzzyFinder: `jam::SearchBar`, two `jam::FileTreeComponent`s and the `jam::PreviewComponent` host, in a `jam::PopupMenu` at the prompt row. One walk of the cwd feeds the fzf search and the Finder browse |
 | `Source/generated/` | CAST output: `Identifiers.*`, `Files.*` (build-time, do not edit) |
-| `Source/layout/` | Layout and style documents: `default-eve.md`, `component.md`, `parameters.md` (automatable host parameters only), `style.css`, `SettingsLayout.html`. `default-eve.md` gives `display.md`. The one `style.css` gives `theme.md`, with these blocks: `:root` (`:1-110`, the palette), `.appearance` (`:112`) and `.appearance.DARK` (`:585`, the colour ids and font ids), `.metrics` (`:935`), `@font-face` rules (`:1403`, give `## fonts`), and `.markdown` (`:2143`) and `.markdown.DARK` (`:2148`, the overrides of the markdown TextEditor) |
+| `Source/layout/` | Layout and style documents: `default-eve.md`, `component.md`, `parameters.md` (`## parameter`: the automatable host parameters; `## model`: the rows of the terminal state machine), `style.css`, `SettingsLayout.html`. `default-eve.md` gives `display.md`. The one `style.css` gives `theme.md`, with these blocks: `:root` (`:1-59`, the palette), `.appearance` (`:60`) and `.appearance.DARK` (`:533`, the colour ids and font ids), `.metrics` (`:883`), `@font-face` rules (`:1351`, give `## fonts`), and `.markdown` (`:2091`) and `.markdown.DARK` (`:2096`, the overrides of the markdown TextEditor) |
 | `Source/buttons/`, `Source/icons/` | Button SVGs, app icon |
 
 ---
@@ -77,14 +78,14 @@ Read the index first, then the compound XML, before any grep. See the `doxygen-p
 1. `project-info.md` is the SSOT. `CMakeLists.txt` is generated from it by CAST. Do not edit `CMakeLists.txt` by hand.
 2. Regenerate and build: `cast cast/spell.md --debug`.
 3. Build directories: `Builds/Debug`, `Builds/Release`.
-4. JUCE version gate: exact match to 8.0.14 (`CMakeLists.txt:215`). A mismatch stops configure.
-5. Patched JUCE cache: `~/.cache/cast/juce/<hash>` on macOS, `%LOCALAPPDATA%/cast/juce/<hash>` on Windows (`CMakeLists.txt:136-152`). The hash covers the JUCE version and the patch files.
+4. JUCE version gate: exact match to 8.0.17 (`CMakeLists.txt:139`, `:244-247`). A mismatch stops configure.
+5. Patched JUCE cache: `~/.cache/cast/juce/<hash>` on macOS, `%LOCALAPPDATA%/cast/juce/<hash>` on Windows (`CMakeLists.txt:166-170`). The hash covers the JUCE version and the patch files.
 6. Compiler flags:
    - macOS Release: `-O3 -flto=thin -Wno-{shadow,unused-parameter,float-equal,sign-conversion,switch-enum,implicit-float-conversion} -dead_strip`
    - Windows Release: `/O2 /GL /permissive- /Zc:rvalueCast /W4 /FC /wd{...}`, linker `/LTCG /OPT:{REF,ICF}`
    - Debug: `-O0 -g` (macOS) or `/Od /Zi` (Windows)
-7. Shaders: glslc compiles `*.vert`, `*.frag`, `*.comp` to `*.spv`, with dependency tracking (`CMakeLists.txt:443-477`).
-8. Release on macOS: VST3 and AU are signed and notarised. Standalone is signed (`CMakeLists.txt:600-629`).
+7. Shaders: glslc compiles `*.vert`, `*.frag`, `*.comp` to `*.spv`, with dependency tracking (`CMakeLists.txt:493-527`).
+8. Release signing: each format in `CAST_SIGNING_signFormats` is signed with `codesign`, and AAX with `wraptool` (`CMakeLists.txt:735-750`).
 9. LSP errors come from the JUCE module system. Ignore them. The compiler is the truth.
 
 ---

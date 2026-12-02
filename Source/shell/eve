@@ -33,7 +33,37 @@ eve() {
     case "$1" in
         command) printf '\033]1337;EVE;command;name=%s\007' "$(_eve_encode "$2")" ;;
         preview) printf '\033]1337;EVE;preview;inline=1;width=%s;height=%s%s;path=%s\007' "${FZF_PREVIEW_COLUMNS:-100%}" "${FZF_PREVIEW_LINES:-100%}" "${3:+;$3}" "$(_eve_encode "${2:+$(_eve_path "$2")}")" ;;
-        *) printf "eve: unknown command '%s'; use command or preview\n" "$1" >&2; return 1 ;;
+        finder)
+            shift
+            if [[ -n "$TMUX" ]]; then
+                finder "$@"
+                return $?
+            fi
+
+            local request='' argument key value saved reply status payload
+            for argument in "$@"; do
+                key="${argument%%=*}"
+                value="${argument#*=}"
+                [[ "$key" == dir ]] && value="$(_eve_path "$value")"
+                request+=";$key=$(_eve_encode "$value")"
+            done
+
+            saved="$(stty -g < /dev/tty)"
+            stty raw -echo < /dev/tty
+            printf '\033]1337;EVE;finder%s\007' "$request" > /dev/tty
+            IFS= read -r -d $'\a' reply < /dev/tty
+            stty "$saved" < /dev/tty
+
+            reply="${reply#*EVE;finder;}"
+            status="${reply#status=}"
+            status="${status%%;*}"
+            payload="${reply#*;key=}"
+
+            [[ " $* " == *" expect="* ]] && printf '%s\n' "$(printf '%s' "${payload%%:*}" | base64 -d)"
+            printf '%s' "${payload#*:}" | base64 -d
+            return "$status"
+            ;;
+        *) printf "eve: unknown command '%s'; use command, preview or finder\n" "$1" >&2; return 1 ;;
     esac
 }
 

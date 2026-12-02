@@ -11,7 +11,7 @@ navigation, built as a JUCE application on the MVP audio-plugin architecture.
 **Target End-User:** ARCHITECT (daily driver), then general release.
 
 **Core Workflow:** Launch EVE → shell session in the center terminal Component →
-navigate the filesystem with column lists, OPEN and the native Finder widget
+navigate the filesystem with column lists, OPEN and the FuzzyFinder
 (vim keys) → preview files → open with configured tools → resize/rearrange freely,
 content always intact, full history always reachable.
 
@@ -85,7 +85,7 @@ among ours.
    (SGR truecolor, bracketed paste, progressive keyboard, mouse SGR, and the reports in "Terminal reports"),
    and the image envelopes EVE takes over: OSC 1337 (iTerm2 `File=` and EVE's own
    envelope), DCS (Sixel) and APC (Kitty graphics).
-5. **Finder truth is the filesystem** — column lists and the Finder widget read the
+5. **Finder truth is the filesystem** — column lists and the FuzzyFinder read the
    FS directly, keyed off OSC 7-reported cwd. The filesystem decides what is a file.
    Terminal output text is only the candidate for that test. No rule names a
    program. ARCHITECT: *"when ls "active", OSC 133 D after last called ls, mark
@@ -353,8 +353,8 @@ always UNIDIRECTIONAL, always SSOT, no copy, no shadow state"*.
 | Component | Position | Job |
 |---|---|---|
 | **Terminal** | center core | Renders the content SSOT + active grid; input → PTY |
-| **Finder** | ephemeral, at the caret | Native widget: tree, file list and preview columns; vim navigation; jump anywhere in hierarchy |
-| **Preview** | a Finder column, or in the terminal cells | v1: images (SKiT decoder formats) + read-only text/code |
+| **FuzzyFinder** | ephemeral dropdown at the active prompt | `FinderComponent` in a `jam::PopupMenu`: `jam::SearchBar`, two `jam::FileTreeComponent`s and the Preview host; fzf search and Finder browse |
+| **Preview** | the FuzzyFinder right pane, or in the terminal cells | v1: images (SKiT decoder formats) + read-only text/code |
 
 All Components are peers in the app layout. An ephemeral component comes and goes without
 any effect on the terminal Component's content or the decoder on the clock (a message-thread
@@ -611,14 +611,15 @@ layout event only).
   must be a registered command, so clicking, jump open, or pressing enter on highlighted
   at LIST mode will call the exact SSOT method of `open file`"*. [AMENDED 2026-11-07]
   ARCHITECT: *"the design is wrong. we dont need LIST mode at all. it's always only OPEN
-  mode."* A click and an OPEN label take this path (Feature 4). `Enter` on
-  a file in the Finder widget takes the same path. ARCHITECT: *"`Enter` on a known file
-  type will open the file with Open With (same contract) with `ls`"*.
+  mode."* A click and an OPEN label take this path (Feature 4). `shift+enter` on a file in
+  the FuzzyFinder takes the same path. ARCHITECT: *"at file open file (known type registered,
+  SSOT lane with open file by clicking ls, or OPEN mode)"*.
 
 ### Feature 4: Finder Layer
 
-[AMENDED 2026-11-07] The canon of this feature is `PLAN-finder-0-tracker.md`, rulings 1
-to 49. ARCHITECT: *"current understanding is the CANON moving forward"*.
+[AMENDED 2026-12-01] The canon of this feature is `PLAN-finder-0-tracker.md`, rulings 1
+to 29b and 50 to 66. ARCHITECT: *"current understanding is the CANON moving forward"*;
+*"my rules here supersed all. finder design exactly like we discuss now."*
 
 **cwd tracking:** shell integration emits OSC 7; EVE updates `cwd` in the Model.
 
@@ -632,6 +633,7 @@ default it always starts to show hyperlinks on for latest column list, but by en
 let say LIST mode we could then traverse to shift the the "selected" active column list
 that we can operate OPEN mode, or clicking. the indicator is the hyperlinks
 (underline)"*.
+LIST mode in this quote is superseded by OPEN mode (`:648-649`).
 1. A column list is *"Any block with real files"*. The filesystem decides, against the
    `cwd` row of that block. No rule names a program.
 2. A grid entry is one candidate. Any other line is one candidate, then each of its
@@ -674,48 +676,38 @@ as keyboard shortcut to jump and open immediately"*.
 6. The selection shows only in OPEN. ARCHITECT: *"active selected column only for OPEN
    mode"*.
 
-**Finder widget:** ARCHITECT: *"a juce::Component, rendered with monospace font (the
-exact same font with EVE's terminal)"*; *"yes at jam. it has its own ValueTree,
-commandId, colourId, etc. isomorphic to TextEditor. style use is StyleTerminal, one
-Style for Finder and all its childern"*.
-1. `jam::FinderComponent` lays out in cells. *"pressing keyboard shortcut (default is
-   ctrl+F) will open a widget layout starts at active prompt"*. The first row is the
-   prompt row. ARCHITECT selected *"On the prompt row"*.
-2. *"ctrl+f always open Finder in `file` mode at cwd. for action list it could be
-   triggered by different shortcut"*.
-3. *"`File` Finder consists of 3 type of column."*: *"File list column from cwd (fzf
-   parity)"*; *"Preview column (PreviewComponent: ImagePreview, Markdown, FilePreview,
-   etc)"*; *"Tree column, with TreeViewItem"*.
-4. *"2 MODES: FUZZY and BROWSE. ALWAYS 2 COLUMN for each mode"*. FUZZY: *"LEFT column
-   file list"*; *"RIGHT column preview"*; *"top is text input for filter"*. BROWSE:
-   *"LEFT column tree hiearchy"*; *"RIGHT column file list (cwd)"*.
-5. *"switching mode with keyboard shortcut (prefix + tab), while Finder active"*.
-6. *"we can jump to browse to path in either column with `Tab` for switching column,
-   `Enter` to switch cwd if folder selected, and the column updated. if we exit
-   (dismiss) the Finder widget by pressing `Esc`, terminal cwd switch to latest cwd
-   selected on Finder, they always synced"*. With typed text at the prompt, `Esc`
-   clears the text, then runs `cd`. While a program runs, `Esc` closes the widget and
-   sends nothing.
-7. *"Finder is customizable, from eve table. user could set minimum row as the column
-   height"*. *"column height could be set as `AUTO` as num rows. AUTO is content aware.
-   if cwd have 5 items, only show 5 rows (whichever column left/right the most)."*;
-   *"or user can override with number, and the row number always set as that number.
-   more content than set row height, automatically create Viewport to scroll."*. In
-   FUZZY with `AUTO`, the height *"Follows matches"*.
-8. *"when active prompt at the bottom of the TextEditor viewport, it will create
-   temporary row as user config (auto or numrow), and scroll up while the Finder widget
-   opened. dismissing Finder widget will remove that emphemeral rows, then put the
-   active prompt back to bottom, and scroll"*.
-9. Each column is scrollable and content aware. ARCHITECT: *"only PreviewComponent with
-   ImagePreviewComponent content scale to fit, otherwise scroll"*.
-10. *"this also means the exact same Component could be the Finder for `Action` aka
-    registered commandId."*; *"it's list and callback could be File to operate, and
-    communicate with shell integration via EVE's protocol, or could list action to do
-    something in app level, from/to terminal"*.
-11. *"when everything could be wired, configured with md table, it could eliminate lots
-    of vim deps plugin, clis, while we could have access anywhere my caret located to
-    spawn Finder."* The list of a program is a markdown table. The reply carries the
-    columns of the selected row as key=value.
+**FuzzyFinder** [AMENDED 2026-12-01]: the tracker rulings 50 to 66 replace the Finder widget
+rulings 30 to 49.
+1. ARCHITECT: *"ctrl+f to open modal component at active prompt"*.
+2. Host. ARCHITECT: *"isnt this just ephemeral ComboBox?"*; *"we also have our own PopupMenu
+   wrapper, since take over chrome with glass, already cross platform. used by Selector IIRC"*;
+   selection *"jam::PopupMenu (Recommended)"*. Keys in the menu: *"this ours, what stopping us to
+   set not to ignore keypress?"*. Style: *"it must be using the SSOT Style, StyleTerminal? be
+   careful with this is logical pixel, the exact same Style used by tit for monospaced cell"*.
+   Layout: *"what did you not understand about our Finder is fzf parity feature?"*: the full
+   terminal width under the prompt row, the list on the left half, the preview on the right half.
+3. ARCHITECT: *"2 mode, typing search bar like fzf, and browsing file tree like Finder"*.
+   - Finder mode: *"when nothing typed, empty search bar, 2 pane split act like mini
+     finder. left side parent hiearchy file tree, right side cwd"*; *"only when left side is
+     cwd or deeper hiearchy, right side becomes preview component"*.
+   - Fuzzy finder mode: *"at fuzzy finder mode (inset, search bar not empty), left pane file
+     list filtered, right side Preview Component exactly like fzf"*; *"from cwd recursively
+     to deepest hierarchy"*.
+4. ARCHITECT: *"search bar IS fzf. eve finder IS fzf. only different on representation."*;
+   *"both could be exactly implemented on one SSOT design"*. The file tree shows its entries
+   in the order that its caller gives.
+5. Keys. ARCHITECT: *"hjkl no navigate, i (insert mode) focus to search bar to type"*;
+   *"shift+enter at directory is cd to that directory, at file open file (known type
+   registered, SSOT lane with open file by clicking ls, or OPEN mode)"*. Each key is a row of
+   the one key sheet: *"which ever component get keyboard focus, win the map, win the key"*;
+   *"finder is always ephemeral, always at front, always want focus, always want keyboard,
+   it's always win"*.
+6. Dropdown. ARCHITECT: *"Pane is Viewport, menu like, dropdown (combo box?) direction could
+   be up or down, according to active prompt position. default down."*; *"Dropdown content
+   size to show could be set by user config, wither number (rows) to cap, or auto"*; *"auto
+   means, when space available show maximum deepest num files currently browse at"*.
+7. fzf is a reference only. ARCHITECT: *"reminder reference only to learn isomorphic, logic
+   business, never byte-to-byte translate"*.
 
 **Open-with (configurable CLI):** the `## open with` table of the config maps an
 extension to a value. A row with no extension in its key matches a file name, such as
@@ -768,10 +760,6 @@ dictate the layout, and what command tell them to be visible."*
   native signal) or a record image (a takeover). One vertical-blank clock plays and
   loops every GIF. Each image fits its box with the aspect ratio kept. It calls
   native JUCE API only.
-- Takeover overlay: ARCHITECT *"Siblings via owner"*. The TextEditor reserves
-  the cells (*"TextEditor only "reserve the space", to reflow, wrap, unwrap,
-  etc."*) and tells EVEView the visible image boxes; EVEView lays one Preview on
-  each box. A cell write over an image removes it.
 - Markdown: ARCHITECT *"opening md from ls is telling View to load md and render
   Markdown like current whelmed render the harness, it's always read-only
   anyway"* — a read-only `jam::TextEditor` (registered as `Id::markdown`,
@@ -996,15 +984,12 @@ The editor mode, `mode` (a `map::EditorMode` key: 0 `normal`, 1 `visual`, 2 `ter
 3 `open`, 4 `reader`), exists only as the `mode` Model row, with the default `terminal`
 (`Source/layout/parameters.md`). `layer` and `sequence` are Model rows on the same tree.
 ARCHITECT: *"why copy? no copy allowed"*. The key 5 `panel` belongs to the markdown panel
-node.
+node. The key 37 `finder` belongs to the finder state of the FuzzyFinder.
 
 [AMENDED 2026-11-07] ARCHITECT: *"its NORMAL, VISUAL (block, line, etc), TERMINAL are the
-canon"*; *"but we can register arbitrary MODE, with callback."*; *"for example for
-FINDER, we could register OPEN mode (for jump with labeled keystroke), LIST mode (to
-switch column list in history)"*; *"the usage of Status bar as modal exactly the same.
-but EVE as owner could wire extra MODE and register the callback"*. Under END: *"EVE
-gives rows to END"*. [AMENDED 2026-11-07] ARCHITECT: *"the design is wrong. we dont need
-LIST mode at all. it's always only OPEN mode."*
+canon"*; *"but we can register arbitrary MODE, with callback."*; *"the usage of Status bar as
+modal exactly the same. but EVE as owner could wire extra MODE and register the callback"*.
+Under END: *"EVE gives rows to END"*.
 
 The rest of the editor state is the TextEditor's component node in the
 plugin state, from `AudioModel::getOrCreateComponentState (componentID)`: `visualMode`
@@ -1017,7 +1002,7 @@ dispatches the changed property through a `Function::Map`.
 `TextEditorStatusBar` binds the same two trees. It shows the mode and the
 `line:column` ruler in `normal` and `visual` mode. The left segment holds the mode in
 bold, and the right segment holds the ruler. A visual label is `VISUAL`, `V-LINE` or
-`V-BLOCK`. Its colours are EVE's, in `Source/layout/style.css`, block `.appearance` (`:118-124`): one colour id for each
+`V-BLOCK`. Its colours are EVE's, in `Source/layout/style.css`, block `.appearance` (`:66-72`): one colour id for each
 shown mode, the label text, the ruler segment, the ruler text, and the bar. ARCHITECT:
 *"NORMAL, VISUAL, INSERT, etc could have its own unique colour, while the text colour
 remains contrast"*; *"visual line should be V-LINE not VISUAL LINE, as V-BLOCK not
@@ -1036,8 +1021,8 @@ terminal/Model.h:17-28`). ARCHITECT: *"you could learn how endless manage its
 terminal state machine … factually raw bytes test beats all terminal in
 comparison"*.
 
-- **Schema.** `Source/layout/parameters.md`, table `## model` (`:14-120`), columns
-  `id`, `type`, `max`, `default`, `description`. `jam::ModelLayout` (jam_plugin_bootstrap) reads it,
+- **Schema.** `Source/layout/parameters.md`, table `## model` (`:14-148`), columns
+  `id`, `type`, `max`, `default`, `runtime`, `description`. `jam::ModelLayout` (jam_plugin_bootstrap) reads it,
   the sibling of `jam::ParameterLayout` for `parameters.md`.
 - **Rows.** `applicationCursor`, `bracketedPaste`, `mouseTracking`, `cursorShape`,
   `keyboardFlags`, `mouseSgr`, `cursorVisible`, `alternateScreen`, `isRecording`,
@@ -1048,7 +1033,9 @@ comparison"*.
   `scrollingRegion`, `savedCursorNormal`, `savedCursorAlternate`, `pen`, `savedPenNormal`,
   `savedPenAlternate`, `keyboardFlagsInactive`, `keyboardModesNormal`,
   `keyboardModesAlternate`, `numKeyboardModesNormal`, `numKeyboardModesAlternate`,
-  `syncStart`, `layer`, `sequence` and `pendingClipboard` (`parameters.md`, `## model`).
+  `syncStart`, `layer`, `sequence`, `pendingClipboard`, `heldLine`, `heldImage`, `firstLine`,
+  `endLine`, `closedLine`, `lineIndex`, `firstImage`, `endImage`, `imageIndex`, `inputMode`,
+  `outputMode` and `finderDirectory` (`parameters.md`, `## model`).
   ARCHITECT: *"everything should
   be Parameter, no strays ana manual state management allowed"*. `cursor` is one int: `jam::Cell::Point::pack()`, so the line and
   the column change together. `cursorShape` is a key of `map::CursorShape`, from
@@ -1123,14 +1110,18 @@ later sprints implement it.
 | Paste | | | `cmd+v` / `ctrl+shift+v` |
 | Enter OPEN | | | `` `o `` |
 
-| Action | OPEN | Markdown panel |
-|---|---|---|
-| Open | label key | |
-| Next page of labels | `tab` | |
-| Next column list | `ctrl+shift+k` | |
-| Previous column list | `ctrl+shift+j` | |
-| Return to terminal | `escape` | |
-| Close the panel | | `cmd+w` |
+| Action | OPEN | Markdown panel | FuzzyFinder |
+|---|---|---|---|
+| Open | label key | | `shift+return` |
+| Next page of labels | `tab` | | |
+| Next column list | `ctrl+shift+k` | | |
+| Previous column list | `ctrl+shift+j` | | |
+| Return to terminal | `escape` | | |
+| Close the panel | | `cmd+w` | `cmd+w`, `escape` in the tree |
+| Open the finder (from Terminal) | | | `ctrl+f` |
+| Tree down, up, left, right | | | `j` `k` `h` `l` (and the arrows; `return` opens a folder) |
+| Type in the search bar | | | `i` |
+| Return to the tree | | | `escape` in the search bar |
 
 Under END, END's prefix layer takes `o` for OPEN. The hosted EVE drops its own `open` row.
 
@@ -1140,10 +1131,10 @@ settings are the plugin editor's (`jam/cast/plugin_bootstrap.md`). The first key
 of a Copy or Paste cell is macOS, the second Windows, so `ctrl+c` still sends
 `\x03`. Paste sends the clipboard to the shell, wrapped in the bracketed-paste
 markers while the shell sets DEC 2004 (`TextEditor::applyPaste`). A row of
-`eve.md`'s `keys` table replaces every default row of its command name
+`display.md`'s `keys` table replaces every default row of its command name
 (`PluginEditor::addCommands`). A value of one or two characters is matched by text
 character and is case-sensitive; a two-character cell (`gg`) is a sequence. A JUCE
-key description (`ctrl+u`, `escape`) names a non-printing key. `eve.md` hot-reloads
+key description (`ctrl+u`, `escape`) names a non-printing key. `display.md` hot-reloads
 the keys. The prefix key (`` ` ``) enters the prefix layer, and `]` there enters
 NORMAL from TERMINAL; `` ` `` pressed twice types `` ` `` in the shell. Any other key
 in the layer is dropped. `sequenceTimeout` (jam default 1000 ms; a `keys` row
@@ -1166,7 +1157,7 @@ responsible for tracking and forwarding focus to its PANE. full event driven, no
 state machine management"*; *"backgroundColourId config driven state like focus
 outline"*.
 
-**Config.** `eve.md` follows END's contract. The binary carries the defaults.
+**Config.** `display.md` follows END's contract. The binary carries the defaults.
 `default-eve.md` gives `display.md` (`PluginEditorLayout::getDefaultSettings`). The one
 `Source/layout/style.css` gives `theme.md`: `PluginEditorLayout::getThemeSettings` writes
 the tree that `Css::getValueTree` builds from the css document of the binary. A valid
@@ -1184,7 +1175,7 @@ dark values of its base block. A validation or column error goes to
 **ANSI colours.** The cast table `AnsiColours` (`jam/cast/terminal.md`) gives the default
 of all 256 indexes (`map::defaultAnsiColours`). `jam::StyleTerminal` tells these defaults
 to the LookAndFeel as indexed colour ids. The `.appearance` block of `Source/layout/style.css`
-(`:126-142`) then overrides indexes 0–16 with the keys `--Ansi--colour0ColourId` to
+(`:74-90`) then overrides indexes 0–16 with the keys `--Ansi--colour0ColourId` to
 `--Ansi--colour16ColourId`. The other indexes keep the defaults.
 Index 16 is blank: alpha 0, so a cell with that background fills nothing, and a glyph
 with that foreground takes the default text colour. An application asks for a

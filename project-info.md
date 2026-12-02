@@ -351,8 +351,14 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_terminal          | VT read-side engine, TTY, protocol                           |
 +--------------+-----------------------+--------------------------------------------------------------+
+| @user-module | jam_fuzzy             | Fuzzy search and fzf-algorithm matching engine               |
++--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_profiler          | Profiler zones — per-thread rings drained to durations       |
 |              |                       | per zone                                                     |
++--------------+-----------------------+--------------------------------------------------------------+
+| @user-module | jam_subprocess        | JAM Subprocess                                               |
++--------------+-----------------------+--------------------------------------------------------------+
+| @user-module | jam_finder            | JAM Finder                                                   |
 +--------------+-----------------------+--------------------------------------------------------------+
 
 ## juce module

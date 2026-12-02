@@ -41,51 +41,30 @@ or has a cited external precedent. The composition is the novel part.
 
 **The isomorphism, stated once:**
 
-| Audio plugin | EVE |
-|---|---|
-| Audio thread (never blocks, never allocates) | PTY reader thread: parser + bounded grid |
-| Fixed-size processing block | The active grid — O(rows × cols), bounded by max window size |
-| Lock-free FIFO to editor | CellFifo — SPSC rings, seqlock, drop-oldest |
-| APVTS (atomic parameter store) | TerminalModel — lock-free DEC-mode parameters |
-| Editor / analyzer (FFT display: pure view of state) | The text-editor widget: renders the buffer, owns nothing |
-| Processor state serialization | Session persistence via daemon (END transport) |
-| Plugin instance | One terminal surface: one PTY, one buffer, one widget |
-| Host (DAW) | END |
-
 No wait, no yield, no sleep, no contention on the producer — exactly like an audio
 thread. The clock is controllable via a virtual audio device.
 
-> **[AMENDED 2026-10-20 — the isomorphism, current state]** The table above
-> names parts that no longer exist. The current map, read from source:
+> **[AMENDED 2026-10-20 — the isomorphism, current state]** The current map, read from source:
 >
 > | Audio plugin (JFS) | EVE today |
 > |---|---|
 > | `FilterStripProcessor` (plugin processor) | `EVEProcessor` |
 > | `FilterStripAudioProcessor` (the chain) | `EVETerminalProcessor` — ARCHITECT: *"EVEAudioProcessor should be renamed as EVETerminalProcessor but treated exactly like JFS AudioProcessor, IDENTICAL topology, identical ownership, treading etc"* |
-> | `processBlock` (the clock) | `processBlock` — *"processBlock drains the bytes"*; *"writing bytes is processBlock"* |
+> | `processBlock` (the clock) | `audioDeviceIOCallbackWithContext` of `EVETerminalProcessor`, the tick of `jam::VirtualDevice` (`EVETerminalProcessor.cpp:576-585`) — *"processBlock drains the bytes"*; *"writing bytes is processBlock"* (§8, amendment 2026-10-29) |
 > | `juce::dsp::ProcessSpec` at `prepare` | the terminal spec at `prepare`: *"exactly like process spec for init"* |
 > | `setOversamplingFactor` → `setFactor` (run-time resize, `FilterStripAudioProcessor.cpp:103-128`, `jam_Oversampler.cpp:66-91`) | `setWinsize`: *"setFactor IS setWinsize, it's resizing buffer for processing"* |
-> | `AudioBuffer` block | `jam::AnsiBuffer` (chain byte block) |
-> | Lock-free FIFO to the editor (`SpectrumFIFO`) | `jam::TerminalFIFO` over `juce::AbstractFifo` (one reader, one writer: `juce_AbstractFifo.h:40-42`) |
-> | APVTS + instance PARAM nodes | the terminal state machine (DEC modes, cursor, margins, pen): *"it belong to APVTS. the processor state. non automatable parameter. stateInfo"* |
-> | `parameterChanged` → `Function::Map` setter → `calc()` (`FilterStripAudioProcessor.cpp:155-159`, `TETRIS.md:139-160`) | a VT command → `Function::Map` entry → state update (`jam_AnsiDocument.cpp:572-583`, `:620-636`): *"command is command… how the internal handles it are ISOMORPHIC"*. The entry point differs: a command arrives in the byte stream, in order, never through `parameterChanged`. |
+> | `parameterChanged` → `Function::Map` setter → `calc()` (`FilterStripAudioProcessor.cpp:155-159`, `TETRIS.md:139-160`) | a VT command → `Function::Map` entry → state update: *"command is command… how the internal handles it are ISOMORPHIC"*. The entry point differs: a command arrives in the byte stream, in order, never through `parameterChanged`. |
 > | Analyzer pulls through `userInterfaceGetters` on a timer (`kuassa_Analyzer.h:301-305`) | `TextEditor` pulls the history lane and the live lane through `userInterfaceGetters` on a timer |
 > | `getStateInformation` / `setStateInformation` | the same — the state machine is the state blob; END is the host |
->
-> `TerminalParser`, `TerminalCellFifo`, `TerminalModel` and `TerminalVideo` are
-> deleted (§5.1 [EXECUTED 2026-09-20]; `jam_terminal/parser/` holds only
-> `.gitkeep` and `jam_TerminalCSI.h`, neither included by `jam_terminal.h`).
-> ARCHITECT: *"our terminal parser now is AnsiDocument"*.
 >
 > Transport law: ARCHITECT, *"there is no try-lock. ALWAYS LOCK FREE"*; *"READ
 > HOW JUCE DID IT. why the fuck we need to redesign atomic transport?"*. The only
 > crossing primitive is `juce::AbstractFifo`: two `juce::Atomic<int>`, one atomic
 > read or store per call, no loop, no yield (`juce_AbstractFifo.h:319`,
 > `juce_AbstractFifo.cpp:67-140`). Data waits only for two clocks: the
-> `processBlock` period and the `TextEditor` timer.
+> clock tick and the `TextEditor` timer.
 >
-> **[AMENDED 2026-10-27 — two state lanes, one tree]** The row *"APVTS +
-> instance PARAM nodes | the terminal state machine"* above is replaced. The
+> **[AMENDED 2026-10-27 — two state lanes, one tree]** The
 > terminal state machine was nine APVTS parameters; REAPER listed them as host
 > parameters, and the clock wrote them through `setValueNotifyingHost`, which
 > takes a lock. ARCHITECT: *"using setValueNotifyingHost is smell, this mean
@@ -98,7 +77,7 @@ thread. The clock is controllable via a virtual audio device.
 > | Audio plugin (JFS) | EVE today |
 > |---|---|
 > | APVTS, `parameters.md` (automatable host parameters) | the AudioModel lane: automatable parameters only (`zoom`, `bypass`) |
-> | panel and settings state in the model tree, event driven | the Model lane: `jam::Model`, rows in `model.md`, built by `jam::ModelLayout`, its tree the `terminal` child of the APVTS state |
+> | panel and settings state in the model tree, event driven | the Model lane: `jam::Model`, rows in the `## model` table of `parameters.md` (`parameters.md:14`), built by `jam::ModelLayout` (`EVETerminalProcessor.cpp:27-28`), its tree the `terminal` child of the APVTS state |
 >
 > - ARCHITECT on the lanes: *"AudioModel for true audio parameter lane, as
 >   automatable parameter, while Model lane for any event driven state machine
@@ -305,7 +284,7 @@ two token species:
 >   already names cursor position, erase, scroll and the scroll region
 >   (`generated/jam_Terminal.h:916-1002`); they are not in the dispatch table yet.
 > - **Command dispatch:** each command is a `Function::Map` entry keyed by its
->   final byte or SGR code (`jam_AnsiDocument.cpp:572-583`, `:620-636`) — the
+>   final byte or SGR code — the
 >   isomorph of the JFS `parameters` map. Commands apply in stream order
 >   (`build`, `:201-202`).
 > - **State and content:** the state a command leaves (modes, cursor, margins,
@@ -339,43 +318,10 @@ Decode in, encode out. `ANSI ↔ UTF-8`, materialization per backend — same la
 
 ### 3.6 The pipeline, end to end
 
-```
-READER THREAD (audio discipline: no lock, no wait, no yield, no sleep, no alloc*, drop-oldest)
-  TTY (posix/windows) ─▶ TerminalParser ─▶ imperative tokens ─▶ bounded active grid
-                                        └▶ content: cells stamped (AttributedChar + Stamp styleId)
-  line retirement ─▶ CellFifo push (history ring)     [*grid buffers preallocated at resize]
-  live viewport   ─▶ CellFifo push (active ring)
-  mode changes    ─▶ TerminalModel (lock-free Parameter writes — the APVTS analog)
-
-MESSAGE THREAD
-  CellFifo drain ─▶ append retired logical lines to Document SSOT (creation, append-only)
-  widget: derives wrapped layout for current width from SSOT + active ring ─▶ paint
-  resize: re-derive layout. Content untouched. Nothing destroyed.
-
-RENDER BACKENDS (swapped at one line: juce::Graphics { context })
-  vulkan::LowLevelGraphicsContext  — full juce parity, exists
-  terminal::GraphicsContext/Engine — cells → esc bytes (LLGC geometry completion pending)
-  juce software renderer           — behavior oracle for comparison
-```
-
-Text never flows through juce `drawGlyphs` on the terminal backend — grid placement
-is UAX #29 segmentation + UAX #11 width arithmetic (advance ∈ {1,2}, wrap at column
-bound, baseline += 1 row), via jam's own glyph pipeline (terminal::TextLayout,
-AttributedChar). Cell units need no font metrics. Amendment 16/19 stands
-
-> **[AMENDED 2026-09-13]** terminal::TextLayout was deleted in the AnsiDocument
-> sprint; the write lane is AnsiDocument → GraphicsContext (drawCells/
-> drawAttributedText).
-(jam_TerminalGraphicsContext.h:351-353). The layout arithmetic is *identical* to
-pixel layout — accumulate advance, break at bound, step baseline — only the unit and
-metric source differ, and in cells every quantity is integral.
-
-> **[AMENDED 2026-10-20 — the pipeline on the JUCE plugin contract]** The
-> pipeline above is replaced. The terminal writer does not wrap: ARCHITECT,
-> *"wrapping and reflow is RENDERING concern. NOT Terminal Video job… it should
-> just print to materialise not the layout engine… the widget, the Viewport:
-> DECOUPLED"*. The "wrap at column bound" text above described the deleted
-> `terminal::TextLayout`.
+> **[AMENDED 2026-10-20 — the pipeline on the JUCE plugin contract]** The terminal
+> writer does not wrap: ARCHITECT, *"wrapping and reflow is RENDERING concern. NOT Terminal
+> Video job… it should just print to materialise not the layout engine… the widget, the
+> Viewport: DECOUPLED"*.
 >
 > **The contract.** ARCHITECT: *"NO POKING LAYERS. MUST BE ENCAPSULTED"*. JUCE
 > plugin contract: *"View → Model (APVTS) → parameterChanged() → Chain;
@@ -391,28 +337,6 @@ metric source differ, and in cells every quantity is integral.
 > message thread. *"Paint is NOT MATERIALISATION. Paint is a call for whatever
 > ALREADY MATERIALISED… materialisation can be done ANYWHERE"*.
 >
-> ```
-> MESSAGE THREAD
->   EVEView tells: harness File reference, WINSIZE (instance PARAM node)
->   EVETerminalProcessor::load (File)  — the Convolution loadImpulseResponse shape
->     MemoryMappedFile (readOnly) → MarkdownDocument parse in place (the AST, chain-owned)
->     size cold resources (suspendProcessing → prepare lane)
->     chain-owned materialiser (TextEditor + StyleMarkdown, no wrap) paints once
->       into terminal::GraphicsContext → GraphicsEngine row ring (write handle)
->   TextEditor (bound) timer pulls: history lane → AnsiDocument SSOT (append)
->                                    live lane    → live AnsiDocument (replaced whole)
->
-> AUDIO THREAD (processBlock — the clock)
->   apply pending winsize (setWinsize ≙ setFactor) — resize live row count in capacity
->   GraphicsEngine::process(): rows above the newest winsize.rows → history lane bytes
->                              newest winsize.rows rows → live lane bytes (on change)
->
-> IMAGELOADER POOL
->   file decodes (queued at load); completion → callAsync to the message thread
-> ```
->
-> - **Harness role.** ARCHITECT: **"Shell output, like cat"**. The whole harness
->   is written once; its lines pass the live rows and retire to the history.
 > - **Rows.** ARCHITECT: **"Rows unbounded, rows count"**. A grid row is one
 >   logical line of any length; `winsize.rows` bounds only the row count.
 >   `GraphicsContext` clips vertically only.
@@ -425,19 +349,10 @@ metric source differ, and in cells every quantity is integral.
 >   `printHelp` (`Help.cpp:10-35`).
 > - **No lock.** Each FIFO has one writer and one reader.
 >
-> **The PTY era.** The TTY reader thread fires `Id::data` per chunk
-> (`jam_TerminalTTY.cpp:28-63`) and is the one writer of the input
-> `TerminalFIFO`; `processBlock` is its one reader. `processBlock` decodes the
-> bytes in order into the live rows with the non-allocating half of
-> `AnsiDocument` (tokenize and command dispatch into prepared storage); the tree
-> build stays on the history lane, on the message side. The live grid then has
-> one writer, the decoder, in place of the harness paint. The capacity bound
-> becomes the max window size (`RFC:47`).
->
-> **Superseded (PLAN-tty.md, R1 and R2).** The TTY has no thread. ARCHITECT:
-> *"why cant we use AUDIO thread as the READER thread?"*. `processBlock` reads the
-> PTY with a non-blocking poll, writes the queued input (`TerminalFIFO::pull
-> (TerminalTTY&)`), and decodes in `jam::TerminalProcessor::process`. The
+> **The PTY era.** The TTY has no thread. ARCHITECT:
+> *"why cant we use AUDIO thread as the READER thread?"*. The clock tick
+> (`EVETerminalProcessor::process`, `EVETerminalProcessor.cpp:801-820`) writes the
+> queued input (`tty->write (input)`), and decodes in `jam::TerminalProcessor::process`. The
 > decoder writes the engine rows through the `AttributedString` API. The View writes
 > the input lane through `chainEvents[Id::terminalInput]`. Every "reader thread" and
 > "CellFifo" row of this RFC describes the superseded design.
@@ -457,17 +372,15 @@ metric source differ, and in cells every quantity is integral.
 >   `prepareToPlay` inside `suspendProcessing` (`FilterStripProcessor.cpp:103-116`).
 > - **Run time.** ARCHITECT: *"winsize could be change RUNTIME exactly like
 >   setFactor, setFactor IS setWinsize, it's resizing buffer for processing"*.
->   EVEView writes the packed winsize to the `WINSIZE` instance node; the
->   callback tells `EVEProcessor::setWinsize()`, which tells the chain a
->   pending packed atomic (`TerminalWinsize::pack`, one atomic store,
->   `jam_TerminalWinsize.h:9-11`) — the `pendingOversamplingFactor` shape. The
->   chain applies it at block start, inside the running `processBlock`, within
->   the prepared capacity.
-> - **History.** Never touched, never sent again (ruling 25: *"not even SIGWINCH
+>   EVEView writes the `winsize` row. A change of the row calls
+>   `terminalProcessor.prepare()` (`EVEProcessor.cpp:229-230`), and
+>   `EVETerminalProcessor::prepare` sets the winsize
+>   (`EVETerminalProcessor.cpp:759-762`).
+> - **History.** Never touched, never sent again (*"not even SIGWINCH
 >   should touch it"*). Rows that leave the live count retire to the history as
 >   appends.
 > - **Widget.** The `TextEditor` reflows its documents for its width through
->   `ReflowDocument::setRows` (`jam_TextEditor.cpp:60-70`, `:181-196`).
+>   `ReflowDocument::setRows` (`jam_ReflowDocument.cpp:763`, `:776`).
 > - **Two scrolls.** ARCHITECT: *"our widget scroll is actual scroll, a Viewport
 >   scroll, never conflate them"*. Terminal scroll is SU / SD inside the DECSTBM
 >   region (`generated/jam_Terminal.h:975-976`, `:993`): a content operation.
@@ -478,30 +391,6 @@ metric source differ, and in cells every quantity is integral.
 
 ---
 
-### 3.8 The harness is the original file [ADDED 2026-10-20]
-
-ARCHITECT: *"the correct mental model is to think the harness is analogous to
-vim swap file. it's the SSOT complete AST, on disk"*. In vim terms the harness
-is the original file: an unchanged data block *"can have a negative block
-number… the lines in this data block can be read from the original file"*
-(neovim `memline.c:26-32`). Only what the terminal writes goes to a backing
-store.
-
-- **Read.** ARCHITECT: **"mmap readOnly"**. `juce::MemoryMappedFile` maps the
-  file at its fixed size, the class contract (`juce_MemoryMappedFile.h:57-63`);
-  the parse reads the mapped bytes in place. Today the harness is a disk file
-  (`EVEView.cpp:65`) copied by `loadFileAsString` (`jam_TextEditor.cpp:41`).
-- **Who loads.** ARCHITECT: *"the loader could be at Processor? View just tell
-  the reference it's holding? isnt this just like how juce convolution loads
-  IR?"* — `Convolution::loadImpulseResponse (const File&)` posts the reference
-  and the engine is built off the caller (`juce_Convolution.cpp:888-898`,
-  `:837-846`). Thread: **"In the tell, message thread"** (mmap, parse 4 ms,
-  addLines 5 ms; no loader thread, so nothing idles —
-  `BackgroundMessageQueue` sleeps 10 ms when empty, `juce_Convolution.cpp:121-122`).
-- **Lock.** JUCE's Convolution takes locks around its queue (`popMutex`
-  `:98`, `SpinLock` `:683`, `std::mutex` `:751`). EVE keeps the topology and
-  crosses only through `AbstractFifo`.
-
 ### 3.9 Storage tier and state [ADDED 2026-10-20]
 
 ARCHITECT: *"mmap now? swap later for session restoration? most of terminal
@@ -510,9 +399,9 @@ dump EVE.settings for standalone, hence as a plugin it is the transport
 getState/setState info with END as host"*.
 
 - **State machine → state blob.** `getStateInformation` writes
-  `model.copyState()` (`EVEProcessor.cpp:144-157`); the Standalone saves it as
-  `filterState` in `EVE.settings` when the window closes
-  (`jam_AudioStandaloneApp.cpp:70-74`, `:151`); a host saves it in its session.
+  `model.copyState()` (`EVEProcessor.cpp:189-195`); the Standalone saves it
+  when the window closes (`savePluginState`, `jam_AudioStandaloneApp.cpp:68-72`);
+  a host saves it in its session.
   Scalar and mode state only (§8).
 - **mmap** fits the original file: read-only, fixed size. It cannot back a
   growing history: *"If the file is resized after being opened, the behaviour is
@@ -529,60 +418,17 @@ getState/setState info with END as host"*.
   (`jam_Document.h:482-574`); the residency tier of §3.3 is not in the code
   (no spill, rehydrate or eviction in `jam_core/document`).
 
-> **[AMENDED 2026-10-24 — texteditor-nvim-parity sprint]** ARCHITECT: *"swap,
-> this sprint."*, *"this will be also used as the terminal cache"*,
-> *"content SSOT should not owned by TextEditor … the actual content should live
-> in Processor"*, *"what scollback budget? not scrollback capacity?"*.
->
-> **The swap.** The swap is `Document::Swap`, its own object (MANIFESTO E
-> rule 1: one responsibility). `jam::TerminalProcessor` owns it beside the
-> history and live documents (MANIFESTO B; TETRIS cold state).
-> - It takes an injected `Codec` (`encode`, `decode`, `clear`) and one RAII
->   `juce::TemporaryFile`.
-> - It keeps `HISTORY_CAPACITY` hot lines, from the `## settings` row. Above
->   that, it spills the leading hot lines of the document chain down to 7/8.
-> - A line is encoded once, and its span is reused at the next eviction.
-> - `rehydrate (line)` reads the span back.
->
-> **The Codec.**
-> - The encoder is the LLGC writer `TerminalGraphicsEngine::appendLine`.
->   ARCHITECT: *"materialisation from id to actual bytes is LLGC
->   responsibility"*.
-> - A true-colour id is `terminalColourId` plus the RGB value, so every
->   document gives the same id. The decoder therefore parses in its own
->   `AnsiDocument`, and the history document's parser state never moves.
-> - Eviction replaces the cells of a line and its columns as whole objects.
->
-> **The Index.** `Document::Index` is geometry only. The TextEditor owns it,
-> with its glyph runs and decoded images, and pulls the content through the
-> view getter. The editor state machine is the TextEditor's component node in
-> the plugin state (SPEC.md, State Model).
->
-> **[AMENDED 2026-10-24 — decouple]** ARCHITECT: *"decouple. Processor is live
-> buffer, TextEditor will hold history at least that's how the terminal
-> designed. so SIGWINCH never ever destroy history content."* This amendment
-> replaces the ownership above:
-> - `jam::TerminalProcessor` owns the live document only.
->   `pull (historyDocument)` appends the history bytes to the caller's document.
-> - The TextEditor owns the history document, its `Document::Swap` and its
->   `Codec`. It loads files and applies edits and undo on its own document.
-> - A resize replaces only the live document. The history survives SIGWINCH.
-> - The getter gives the `HISTORY_CAPACITY` value to the TextEditor at each
->   pull, and the TextEditor sets the swap capacity from it.
->
 > **[AMENDED 2026-10-25 — the record outlives the view]** ARCHITECT: *"GUI is
 > ephemeral … all state machine, swap, history etc could always outlives GUI.
 > gui only materialisation, on demand"*; *"TextEditor INDEED hold the history
 > but already materialised on demand. that's exactly the design. but the
 > document SSOT outlives the widget."*; *"follow JUCE pattern, API verbatim?
-> within the adherence into our CONTRACT?"*. This amendment replaces the
-> 2026-10-24 ownership above:
-> - `jam::TerminalProcessor` owns the live document and the history record
->   `jam::SwapDocument` (`jam_terminal`). `Document::Swap` and its `Codec` are
->   deleted from `jam_core`.
+> within the adherence into our CONTRACT?"*.
+> - `EVETerminalProcessor` owns the history record, `jam::TerminalSwap`
+>   (`EVETerminalProcessor.cpp:377`, `:812`).
 > - Writer side, after JUCE `AudioFormatWriter::ThreadedWriter`: the history
 >   FIFO carries the rows, `pull()` drains it on the message thread, and
->   `SwapDocument::write` appends each block to its file. The bytes are the
+>   the record appends each block to its file. The bytes are the
 >   encoding, so nothing is re-encoded.
 > - Reader side, after JUCE `BufferingAudioReader`: a block holds at least
 >   `bytesPerBlock` bytes and ends at a line end. `getOrCreateBlock` parses one
@@ -592,20 +438,20 @@ getState/setState info with END as host"*.
 >   that the view needs and keeps the line count and pixel height of every
 >   block. A width change lays out every block again (SPEC Feature 2.1).
 > - The history is read-only (R7). The TextEditor edit machinery and insert
->   mode are deleted. `HISTORY_CAPACITY` sizes the history FIFO.
+>   mode are deleted.
 >
 > **[AMENDED 2026-10-25 — full throttle, O(visible)]** ARCHITECT: *"the events
 > chain should not be manually managed, lock free, wait free, yield free,
 > always full throttle"*; *"audio never drop anything, not even a single
-> sample"*; *"can we make it always O(1)?"*. This amendment replaces the residency,
-> pull and sizing text above:
-> - Each `processBlock` reads the PTY until it is empty. The decoder never
+> sample"*; *"can we make it always O(1)?"*:
+> - Each clock tick decodes until the PTY is empty
+>   (`EVETerminalProcessor.cpp:810-819`). The decoder never
 >   waits for the view. It publishes the newest frame when the live lane is
 >   empty, and the engine grid holds the live screen.
 > - The clocks size the history FIFO at `prepare`: one block's output bound
 >   times the blocks per vblank. `HISTORY_CAPACITY` is deleted. Input whose
 >   output does not fit stays in the PTY (*"PTY holds the input"*).
-> - The view pulls on `juce::VBlankAttachment`.
+> - The view pulls on `juce::VBlankAttachment` (`jam_TextEditor.cpp:168`).
 > - The view scrolls by lines from the tail (`scrollOffset`, `scrollRow`, with
 >   the existing `jam::Scrollbar`), eased by rows. It lays out only the visible
 >   lines, so a resize, a font change and the editor teardown cost the
@@ -666,24 +512,42 @@ its message thread contract, while Terminal could be used in any context"*.
      flush the cache (`jam_GlyphAtlas.cpp:65-75`).
   2. `StyleManager::getFontsStyleValue` returns the settings sheet value
      (`Id::toTag` key) when the project opens it, else the CSS `@font-face`
-     attribute (`jam_StyleManager.cpp:118-129`). JFS carries the CSS default only
-     (`jreng-filter-strip/Source/layout/style.css:216-224`); EVE opens
-     `RASTERIZER`, `GAMMA`, `CONTRAST`, `EMBOLDEN` in `ViewLayout.md`
-     `## settings`, seeded to `~/.config/end/eve.md`.
+     attribute (`jam_style/style_manager/jam_StyleManager.cpp:115-126`). JFS carries the
+     CSS default only (`jreng-filter-strip/Source/layout/style.css:216-224`).
   3. `StyleTheme` (the LookAndFeel) tells the atlas
      (`jam_StyleTheme.cpp:25-45`). `StyleManager` registers embedded faces in
      `jam::Typeface` and holds no atlas call (`jam_StyleManager.cpp:99-101`).
   4. The `VulkanEngine` constructor default stays (*"do not change Vulkan
      CONTRACT"*).
-- **History capacity [ADDED 2026-10-21].** ARCHITECT: *"history capacity same
-  Settings contract: ViewLayout.md to eve.md, 10k row"*. `HISTORY_CAPACITY` (int,
-  10000 rows) sizes the history lane; the live lane is sized by the winsize alone
-  (`EVETerminalProcessor.cpp:20-31`, `jam_TerminalProcessor.cpp:5-9`).
 
 ### 3.11 EVE-Finder-Parity [ADDED 2026-10-30; RENAMED AND EXTENDED 2026-10-30]
 
 The earlier title was "File browser and Preview". ARCHITECT: *"the best context to
 DESIGN, is probably EVE-Finder-Parity."* ARCHITECT ruled the rename of this section.
+
+> **[AMENDED 2026-12-01 — hygiene]** ARCHITECT: *"update the whole grand-scheme, and multi
+> part plan. hygiene, delete supersed/completed. my rules here supersed all. finder design
+> exactly like we discuss now."* The side panels, the `ls` file list, the LIST mode, the
+> Finder widget of tracker rulings 30 to 49, the GIF frame note and the order of work are
+> deleted from this section. The `ls` navigation is done: OPEN mode
+> (`EVEView::registerOpenMode`, `EVEView.cpp:598-615`). The markdown panel is done
+> (`EVEView::addMarkdown`, `EVEView.cpp:790-834`). The GIF frame position is done: the
+> decode places each frame at its left and top, with its disposal
+> (`jam_ImagePreviewComponent.cpp:93-108`). The canon of the Finder work is
+> `PLAN-finder-0-tracker.md`, rulings 1 to 29b and 50 to 66.
+
+**FuzzyFinder [ADDED 2026-12-01].** The canon is tracker rulings 50 to 66. The plan is
+`PLAN-fuzzy-finder.md`.
+- *"ctrl+f to open modal component at active prompt"*.
+- *"FileTree and SearchBar already exists on jam now, used by tit History. but we're using
+  it now at gui as widget. siblings to TextEditor at EVEView"*. Superseded by ruling 67:
+  *"we also have our own PopupMenu wrapper, since take over chrome with glass, already
+  cross platform. used by Selector IIRC"*. The host is a `jam::PopupMenu` that holds
+  `FinderComponent`.
+- *"2 mode, typing search bar like fzf, and browsing file tree like Finder"*.
+- *"search bar IS fzf. eve finder IS fzf. only different on representation."*
+- The design constraint: *"be very careful with the design. must be SSOT, UNIVERSAL,
+  GENERAL, not hardcoded to specific pattern."*
 
 ARCHITECT's vision, verbatim. Each line is a ruling.
 
@@ -691,24 +555,16 @@ ARCHITECT's vision, verbatim. Each line is a ruling.
   Finder/Explorer"*:
   - *"list of files could be clicked, navigate with keyboard shortcut (jump
     flash, this actually already implemented on endless)"*;
-  - *"an optional (user-config-driven), left side panel file tree, and right side
-    preview column content (images, text content, etc)"*.
-- **Scope over time.** *"i dont think this could be implemented on single sprint.
-  BUT since you have started the state, let's make THE FOUNDATION correct, and
-  document the vision into grand-scheme"*. The foundation sprint is
-  `PLAN-eve-terminal-protocol.md` (Steps 12a-12g).
 
 **Preview — one component.**
 - *"Preview need component, not inlined. Because we also want gif to be animated,
   that's need timer."*
 - *"the component could be SSOT, exactly ONE path, on API, only differs what
   dictate the layout, and what command tell them to be visible."*
-- Two layouts of the one component:
+- The layout of the one component:
   1. Overlay on a third-party CLI's cell box. Owner: ARCHITECT *"Siblings via
-     owner"* — siblings above the TextEditor, laid out by the view's owner.
-  2. The native right-side column, toggled by a command. Owner: ARCHITECT
-     *"EVEView, like overlays"* — EVEView splits its bounds. **Superseded
-     2026-10-30** by the side-panel rulings under "Ownership and hierarchy" below.
+     owner"* — the painter is a child of the TextEditor content (`component.md:10`,
+     primary `0`).
 - *"render on eve native Preview widget that have IDENTICAL UX to Finder/Explorer
   right side "Preview/Gallery column""*.
 - The native Preview takes a file path (the `preview` Model row). The EVE `image`
@@ -749,175 +605,18 @@ ARCHITECT's vision, verbatim. Each line is a ruling.
 - *"TextEditor inline image are for Rich Text rendering such as Markdown or inline
   mermaid. different contract, does not overlap."*
 - For terminal images, the TextEditor *"only "reserve the space", to reflow, wrap,
-  unwrap, etc."* The grid placement `{cell box, image number}` is the reserved space
-  (`jam_TerminalBuffer.cpp:172-193`). The TextEditor raises its rows to the box
-  (`jam_TextEditor.cpp:1145-1173`).
-
-**`ls` navigation — rewritten, never ported.**
-- ARCHITECT: *"endless LinkManager should not be ported. it should be rewritten from
-  scratch. although it works (the open file, the scan link, the jump with keyboard
-  label etc) it's not the best example architecturally with current topology"*.
-  endless `LinkManager` (`endless/Source/terminal/LinkManager.h:5-121`) is a
-  behaviour reference only: scan, open, labels `a`-`z` in pages of 26.
-- ARCHITECT: *"the way we handle tty command to determine terminal state machine
-  (including scan link) are vastly different"*. Cited:
-  - endless underlines a link by writing the `UNDERLINE` stamp into the cell pen
-    while it processes the TTY (`endless/Source/terminal/Video.cpp:490`).
-  - jam keeps underline as the SGR attribute of the cell only, a 3-bit field of
-    `AttributedChar` (`jam_AttributedChar.h:28`, `:206-207`), set by SGR 4, 21 and
-    24 (`jam_AnsiDocument.cpp:519-528`, `:626-628`). The paint draws it from the
-    font's underline metric (`jam_GlyphArrangement.cpp:502-514`).
-  - An OSC 8 link is data apart from style: `pen.link` holds `{uri, id}`
-    (`jam_AnsiDocument.cpp:377-389`).
-  - EVE's tick tells events, and lock-free stores make them Model rows
-    (`EVETerminalProcessor.cpp:90-113`).
-
-**Markdown — a read-only view panel, not a plugin.**
-- ARCHITECT: *"dev/whelmed/ VASTLY superior than endless whelmed. current whelmed
-  has rendering parity with Obsidian, even the mermaid rendering support is
-  AHEAD"*.
-- *"i don't think we would ever need Rich Text Editor, directly editing markdown
-  renderer."*
-- *"its MarkdownComponent serves as ephemeral EVE childern like Preview/File Tree
-  side panels, but as full View sized "panel" as sibling of TextEditor. so opening
-  md from ls is telling View to load md and render Markdown like current whelmed
-  render the harness, it's always read-only anyway. we could always edit the text
-  in terminal with vim. The UX identical to endless, but the mechanics
-  SIGNIFICANTLY different."*; *"MarkdownComponent basically done, tested, so we
-  only need to wire the event driven mechanics"*.
-- Cited: `jam::MarkdownComponent` is a message-thread `Viewport` with no editing API
-  (`jam_MarkdownComponent.h:11-80`). It builds each mermaid diagram once
-  (`:21-23`). EVE already builds `jam_markdown_graphics` and `jam_mermaid_diagram`
-  (EVE `CLAUDE.md`, the module list).
-
-> **[AMENDED 2026-11-07 — Finder canon]** ARCHITECT: *"left/side panel as previously
-> planned as ls side panel idea discarded."*; *"current understanding is the CANON moving
-> forward"*. The side panels and the file list in the section below are history. The
-> canon is `PLAN-finder-0-tracker.md`, rulings 1 to 49.
-
-**Finder parity — the scope [ADDED 2026-10-30].**
-- ARCHITECT: *"finder parity features could be triggered by ls, native fzf, actual fzf
-  cli, this include side panel of file tree, that could be clicked, jump to specific
-  path on tree, etc. so EVE terminal operation is like using Finder/Explorer but fully
-  keyboard input driven"*.
-- Three triggers start the same Finder-parity features:
-  1. `ls`.
-  2. EVE's native fzf. ARCHITECT: *"next iteration actually, implementing eve native
-     fzf. Identical UI/UX with fzf, with its fuzzy search, BUT actually with identical
-     ephemeral Side panel preview on its right side."*
-  3. The fzf CLI. ARCHITECT: *"we also want to politely "hijack" cli widget rendering,
-     when user actually using fzf as their fuzzy finder."*
-- The design constraint. ARCHITECT: *"be very careful with the design. must be SSOT,
-  UNIVERSAL, GENERAL, not hardcoded to specific pattern."*
-
-**Ownership and hierarchy [ADDED 2026-10-30].**
-- ARCHITECT: *"EVEView should not own Preview directly. but we probably can use
-  juce::SidePanel, it probably alrady provide almost everything we need as Panel. hence
-  Preview is only the content"*.
-- ARCHITECT: *"so EVEView could hold Owner<Component>, 3 members. 2 SidePanel (left
-  later for file tree, right for Preview), and full sized MarkdownComponent to
-  "preview" markdown"*.
-- ARCHITECT: *"IIUC side panel already have API to show and dismiss, so we could just
-  use that"*.
-- ARCHITECT: *"possibly, the Preview Component itself probably only need to be created
-  ONCE. the owner always EVEView, but at hiearchy visibility always driven by event,
-  context, who actually called it, when to render it. when to render with Side Panel,
-  when to render ONLY the Preview component"*.
-- The `juce::SidePanel` API, read 2026-10-30 (JUCE `juce_SidePanel.h`, `.cpp`):
-  - Constructor: `SidePanel (StringRef title, int width, bool positionOnLeft, Component*
-    contentComponent = nullptr, bool deleteComponentWhenNoLongerNeeded = true)`
-    (`.h:69-71`).
-  - Content: `setContent (Component* newContentComponent, bool
-    deleteComponentWhenNoLongerNeeded = true)` (`.h:92-93`). `getContent()` (`.h:99`).
-    The content takes the panel bounds less the title bar and the shadow
-    (`.cpp:171-172`).
-  - Title bar: `setTitleBarComponent (Component*, bool keepDismissButton, bool
-    deleteComponentWhenNoLongerNeeded = true)` (`.h:115-117`). `setTitleBarHeight`
-    (`.h:149`). The default height is 40 (`.h:237`).
-  - Show and dismiss: `showOrHide (bool show)` (`.h:133`). It animates the panel to its
-    bounds in 250 ms (`.cpp:115-116`). `isPanelShowing()` (`.h:137`). A hidden panel
-    sits off the parent edge, at `{ isOnLeft ? -panelWidth : panelWidth, 0 }`
-    (`.cpp:297-303`). The panel hides itself when the animation ends (`.cpp:284-285`).
-  - Callbacks: `onPanelMove` (`.h:200`) and `onPanelShowHide (bool)` (`.h:203`,
-    `.cpp:282`).
-  - Parent: the panel adds no parent itself; the caller adds it as a child. It finds
-    the parent in `parentHierarchyChanged` (`.cpp:193-205`). It follows each parent
-    resize (`.cpp:272-276`). The constructor sets `setVisible (false)` and
-    `setAlwaysOnTop (true)` (`.cpp:60-61`).
-  - Width: the constructor sets `panelWidth` (`.cpp:42`). The header has no
-    `setPanelWidth`. `setShadowWidth` (`.h:143`); the default is 15 (`.h:236`).
-  - Style: `LookAndFeelMethods` — `getSidePanelTitleFont`,
-    `getSidePanelTitleJustification`, `getSidePanelDismissButtonShape`
-    (`.h:172-179`). Colour ids `backgroundColour` … `dismissButtonDownColour`
-    (`.h:188-196`).
-- The current state, read 2026-10-30 (the foundation sprint):
-  - EVEView holds `jam::Preview preview` as a direct child (`EVEView.h:132`,
-    `EVEView.cpp:59`). `resized` cuts the right column by the `previewWidth` display
-    setting (`EVEView.cpp:87-104`). The `preview` component property is the visibility
-    (`EVEView.cpp:112-120`).
-  - The overlays are one `jam::Preview` per image box: `jam::HashMap<juce::int64,
-    jam::Owner<jam::Preview>> overlays` (`EVEView.h:133`; `setOverlays`,
-    `EVEView.cpp:122-145`; `applyImage`, `:177-189`).
-  - `jam::Preview` draws an image only. It decodes in `setImageData` and plays the
-    frames on a `juce::Timer` (`jam_Preview.h:11-64`).
-
-**Preview content [ADDED 2026-10-30].**
-- ARCHITECT: *"so Preview component is actually not only render image, but also text
-  content, like cat?"*
-- ARCHITECT: *"the UI/UX actually identical with fzf preview"*.
-- ARCHITECT, on the Finder reference: *"there's line separator, metadata underneath
-  image"*; *"we probably can use MarkdownComponent with its frontmatter/metadata
-  renderer?"* The reference shows the image, then a separator, then the name, the type
-  and size, and an "Information" table (created, modified, dimensions), then "Tags".
-- The metadata path in jam, read 2026-10-30:
-  - `MarkdownDocument` parses a pandoc `yaml_metadata_block` at the document start
-    (`BlockParser::isMetadataBlock`, `jam_MarkdownBlockParser.cpp:1187-1207`; tried
-    first in `addLeaf`, `:2390-2402`).
-  - `MarkdownDocument::addProperties (const juce::NamedValueSet&)` adds a metadata
-    block from values (`jam_MarkdownDocument.cpp:1349-1357`). `getProperties()` reads
-    it (`:1388-1397`).
-  - Each property gets a type: text, number, date, date-time, list or tags
-    (`getPropertyType`, `jam_MarkdownDocument.cpp:1408-1423`). `addPropertyLines`
-    writes a bold "properties" header and one line per property (`:1487-1510`).
-  - `MarkdownGraphics::addPropertyRow` draws each row with a type icon
-    (`jam_MarkdownGraphics.cpp:177-211`).
-  - The `MarkdownComponent` compound has no frontmatter or metadata symbol. How
-    `MarkdownComponent` consumes `MarkdownGraphics` is not yet read.
-
-**Show and dismiss [ADDED 2026-10-30].**
-- The show triggers, ARCHITECT verbatim:
-  1. *"explicit eve preview command"*.
-  2. *"clicking with mouse"*.
-  3. *"entering modal mode to "jump" with marked keyboard shortcut (read endless as
-     reference, ONLY as reference. our architecture is now significantly different),
-     when pressed the and jumped into previewable file the preview shows the
-     "content""*.
-  4. *"entering modal mode to "browse", cursor highlighted to ls file list,
-     highlighted file name shows file content on preview, exactly like
-     Finder/Explorer"*.
-- The dismiss triggers, ARCHITECT verbatim:
-  1. *"Preview is now working but there are no way to dismiss, it so once it shows, it
-     always shows. this later would be event driven, by state of last active "ls"
-     command. but but by default press any key after showing should just dismiss (when
-     user explicitly call eve preview command on active prompt)"*.
-  2. *"Side panel preview immediately dismissed when user exit modal mode"*.
-
-**`ls` as the file list [ADDED 2026-10-30].**
-- ARCHITECT: *"the expected UI is identical like this, when user call "ls" the left
-  side, the file list is our TextEditor, the terminal. when ls "active", OSC 133 D
-  after last called ls, mark "openable" file with underscore, hyperlink."*
-- The reference: a Finder column view. The file list is on the left, with the selected
-  row highlighted. The Preview column is on the right.
+  unwrap, etc."* The grid placement `{cell box, image number}` is the reserved space.
+  The TextEditor raises its rows to the box.
 
 **Styling [ADDED 2026-10-30].**
 - ARCHITECT: *"the styling, the separator etc is juce native contract with LAF, our
   Style. we could use END separator with its SVG Flex, SSOT"*.
 - END's separator, read 2026-10-30:
-  - The component is `jam::PaneEdge` (`jam_gui/layout/jam_PaneEdge.h:20-118`). Its
-    `paint` calls `StyleCustom::drawPaneEdge` (`:68-71`). It never lays itself out
-    (`:98-100`).
+  - The component is `jam::PaneEdge` (`jam_gui/layout/jam_PaneEdge.h`). Its
+    `paint` (`:59`) calls `StyleCustom::drawPaneEdge`. It never lays itself out
+    (`:78-82`).
   - END's `ENDLookAndFeel::drawPaneEdge` paints the `resizerBar` segments through
-    `jam::Svg::Flex::paint` (`end/Source/lookAndFeel/ENDLookAndFeel.cpp:482-510`).
+    `jam::Svg::Flex::paint` (`end/Source/lookAndFeel/ENDLookAndFeel.cpp:435`).
   - `Svg::Flex::paint` fits each 9-slice segment with `RectanglePlacement::stretchToFit`
     (`jam_graphics/svg/jam_SvgFlex.cpp:95-113`).
   - The asset is `end/Source/config/svg/resizerBar.svg` (ids `left`, `centre`,
@@ -925,46 +624,7 @@ ARCHITECT's vision, verbatim. Each line is a ruling.
     child (`end/Source/end/EventRegistration.cpp:135-151`).
   - The step from the file `resizerBar.svg` to the `flex` property `resizerBar` is not
     yet read.
-
-**GIF frame position [ADDED 2026-10-30].**
-- ARCHITECT: *"gif works, but when i tried to preview angry-typing-kitty.gif, the frame
-  position is not in one place … it's jumping all over the place, we probably
-  mis-decode not considering what the gif animation "position"?"*
-- The decode path, read 2026-10-30:
-  - `Preview::setImageData` (`jam_Preview.cpp:116-130`) → `getSequence` (`:78-91`) →
-    `loadImageSequenceNative` (`jam_terminal/image/native/jam_TerminalImageSequence_mac.mm:71-353`).
-  - `parseGifMetadata` reads the logical screen size (`jam_TerminalGifMetadata.h:86-87`),
-    each frame's left, top, width and height (`:124-127`) and its disposal (`:180`,
-    `:131`).
-  - The decoder composes each frame on a canvas of the logical screen size. It blits
-    the frame at its left and top (`mac.mm:196-209`). It applies disposal 2 and 3 of
-    the previous frame (`:121-154`).
-  - The blit size comes from the `CGImage` of the frame, not from the frame
-    descriptor (`mac.mm:162-163`).
-  - The Windows decoder (`jam_TerminalImageSequence_windows.cpp`) is not yet read.
-  - The cause is not yet found.
-
-**Order of work [ADDED 2026-10-30].**
-- ARCHITECT: *"the above could not be implemented, until we have correct event handling
-  for terminal sizing, reflow, wrap / uwrap of history that ENTIRELY DECOUPLED from tty
-  live buffer. which current state FAR FROM WORKING CORRECTLY. so this sprint focus is
-  fixing winsize-reflow first. then next logical steps are:"*
-  1. Winsize and reflow (this sprint).
-  2. *"link detection for history and its event handling"*.
-  3. *"side panel / preview component design, and its event handling"*.
-- ARCHITECT: *"winsize planning must be discussed first, i still need to elaborate."*
-
-> **[AMENDED 2026-11-05 — the parts, ARCHITECT verbatim]** This amendment replaces the
-> order of work above. ARCHITECT, on the order: *"i actually think Preview should be the
-> first to implement CORRECTLY, and wire thorugh the whole terminal protocol. for example
-> the goal to be able to render image to fzf preview widget (back to terminal in visual
-> cell layout), but with Component widget on top. in parity with kitty with imgcat, fzf
-> with chafa etc. this is must be designed correctly, and we can have exact target to
-> compare with whatever CLI uses (terminal protocol), this also open seam for our SKiT API
-> to access via shell script. so it's not hardcoded to anything, but universal and
-> generic"*. The plans run in this order: `PLAN-1-preview-protocol.md`,
-> `PLAN-2-open-and-gesture.md`, `PLAN-3-file-list.md`, `PLAN-4-markdown-panel.md`,
-> `PLAN-5-open-mode.md`, `PLAN-6-list-mode.md`.
+> **[AMENDED 2026-11-05 — preview, open and the contract, ARCHITECT verbatim]**
 >
 > **Preview.**
 > - *"rendering as our own Preview sidepanel actually trivial, already done couple of times
@@ -1000,7 +660,7 @@ ARCHITECT's vision, verbatim. Each line is a ruling.
 >
 > **Open.**
 > - *"the open file must be a registered command, so clicking, jump open, or pressing enter
->   on highlighted at LIST mode will call the exact SSOT method of `open file`"*.
+>   on highlighted at LIST mode will call the exact SSOT method of `open file`"*. LIST mode is superseded by OPEN mode (`SPEC.md:612-614`).
 > - *"everything is EVENT DRIVEN, by juce::ValueTree, state changes trigger a registered
 >   command"*.
 > - *"registrable callback isnt not new pattern, we use no `handlers` we have
@@ -1011,22 +671,6 @@ ARCHITECT's vision, verbatim. Each line is a ruling.
 >   sensitive. small click can immediately trigger to enter VISUAL from TERMINAL, we probably
 >   need to set threshold, for example dragging in range of 2 or more cell then start VISUAL
 >   and select"*.
->
-> **Modes and panels.**
-> - *"we need to add another mode to TextEditor, this is exclusive for "terminal modal",
->   LIST mode and OPEN mode (from `ls`)"*.
-> - *"user can enter OPEN (jump) mode, this is similar to vim jump flash (?) so each file
->   gets one character as keyboard shortcut to jump and open immediately, and open the
->   file"*.
-> - *"LIST mode UI/UX is identical with using Finder/Explorer. LEFT side of TextEditor opened
->   side panel with tree explorer showing couple of levels hiearchy up and down (parent and
->   children), probably with user configurable depth. RIGHT side showing preview with
->   PreviewComponent."*
-> - *"Both LEFT and RIGHT side panel is EVE native features, juce::Component pure gui ...
->   although we are not touching any terminal even not TextEditor at all. L/R side panal are
->   siblings of TextEditor. only show when user enter LIST mode, hence TextEditor content
->   automatically reflow. when user exit LIST mode, Panels hidden, text unwrap back
->   automatically"*.
 >
 > **Contract for this work.**
 > - *"no new semantics, no magic strings allowed anywhere, no handroll state management, no
@@ -1046,8 +690,7 @@ ARCHITECT's vision, verbatim. Each line is a ruling.
   (`~/Documents/Poems/dev/nexus/`) at RFC time: the old END application
   role. Owns: window, tabs/panes mux, sessions composition, modals, config, fonts,
   daemon. Has its own overhaul track — jam-structure adherence, lua → markdown
-  tables + CSS, CAST manifest conformance (nexus/RFC-config-migration.md exists;
-  PLAN-END-plugin-host.md exists at nexus root). **Out of EVE's scope.**
+  tables + CSS, CAST manifest conformance. **Out of EVE's scope.**
 - **EVE** (`~/Documents/Poems/dev/eve/`, this project) — the TERMINAL unit, an
   audio plugin hosted at END. Feature-modular sibling: Whelmed (markdown/mermaid) follows the same
   model, built from the exact same jam modules.
@@ -1061,22 +704,10 @@ another EDGE) — the working binary-split structure (nexus/ARCHITECTURE.md:263-
 `ID::focusedPane` focus routing (:74); per-pane APVTS bridge "one per pane, paired
 under the PANE" (:85-86). One plugin instance = one voice; the host is the mixer.
 
-### 4.3 Hosting contract (final goal, design-ahead only)
-
-EVE is developed and validated **standalone first** (dodges the two known blockers:
-jam clap modules half-assed; host Model complexity). Final goal: hosted into END
-via API — CLAP extension is the candidate mechanism — for:
-
-- **Vulkan swapchain sharing** (host-owned `jam::VulkanEngine` resource tree,
-  nexus/ARCHITECTURE.md:19),
-- **state transport**: serialization, session persistence with the daemon
-  (daemon lives host-side; endless/nexus Daemon is the precedent).
-
-Any format should ultimately be supportable; CLAP is primary.
+### 4.3 Hosting contract
 
 > **[AMENDED 2026-11-01 — ENAX, the END host–client contract, ARCHITECT verbatim]**
-> This amendment replaces the "design-ahead only" intent of this section. The rulings of
-> the 2026-11-01 session replace earlier rulings where they conflict. ARCHITECT: *"our
+> The rulings of the 2026-11-01 session replace earlier rulings where they conflict. ARCHITECT: *"our
 > agreement, understanding in this session supersed all precedents rulings when
 > conflicting"*.
 >
@@ -1117,14 +748,14 @@ Any format should ultimately be supportable; CLAP is primary.
 >   hosts other than END, EVE SPEC CONTRACT must stands as is"*.
 >
 > **Channel.** One `extern "C"` END export, `enax_get_extension (id)`, over
-> `Nexus::extensions` (`end/Source/plugins/Nexus.h:93`). It has CLAP `get_extension`
+> `Nexus::extensions` (`end/Source/plugins/Nexus.h:231`). It has CLAP `get_extension`
 > semantics: an absent id returns nullptr. The ids are `enax.context-factory`,
 > `enax.display-bounds`, `enax.key-pressed`, `enax.mouse-event` and `enax.peer-deleted`
 > (*"enax.* / enax export"*; `jam/cast/core.md:74-78`).
 >
 > **Rules registered today.**
 > 1. Engine. The plugin always owns its `CpuGraphicsEngine`
->    (`jam_PluginEditorLayout.h:137`). Under END, END's engine paints the plugin's peers
+>    (`jam_PluginEditorLayout.h:195`). Under END, END's engine paints the plugin's peers
 >    through `externalContextFactory`. Elsewhere the plugin creates its own
 >    `VulkanGraphicsEngine`.
 > 2. Key and mouse hook. Under END, the plugin's peer gives each key and each mouse
@@ -1132,12 +763,11 @@ Any format should ultimately be supportable; CLAP is primary.
 >    `jam/patch/juce-key-pressed-hook.patch`, `jam/patch/juce-mouse-event-hook.patch`).
 >    *"END as host always win"*. The `engine` rule installs these hooks with the other
 >    peer hooks (`jam_ENAXClientExtensions.cpp:9-31`). The `keys` rule removes the
->    `normal` and `prefix` rows from the text editor's defaults
->    (`jam_ENAXClientExtensions.cpp:33-39`); the binder applies it
+>    `normal` and `prefix` rows of the text editor and the `open` row from the
+>    defaults (`jam_ENAXClientExtensions.cpp:42-50`); the binder applies it
 >    (`PluginEditor::addCommands`).
 > 3. Size. Under END, the `width` and `height` ranges run from
->    `jam::PaneComponent::minimumPaneExtent` to END's display bounds
->    (`jam_ENAXClientExtensions.cpp:40-50`).
+>    `jam::PaneComponent::minimumPaneExtent` to END's display bounds.
 > 4. Key binding (the command-id contract below).
 >
 > **Focus.** ARCHITECT: *"Focus is END responsibility"*. *"focus grabbing, asking to peer
@@ -1175,7 +805,7 @@ Any format should ultimately be supportable; CLAP is primary.
 >   nor acknowledge about config on disk."*
 > - One key entry per caller: `CommandManager::invokeKey` (END `ENDView.cpp:57-60`). A
 >   shell command runs on the instance that read it, through its text editor's command
->   chain (`eve/Source/EVEView.cpp:249-259`). One binder per binary: the top orchestrator.
+>   chain (`EVEView::invokeCommand`, `eve/Source/EVEView.cpp:836-845`). One binder per binary: the top orchestrator.
 > - END's `keys.md` names commands only. *"parameter, commandId, etc are internal
 >   implementation, probably could be exposed for API later, but never to config"*.
 >
@@ -1198,8 +828,8 @@ Any format should ultimately be supportable; CLAP is primary.
 >   number while you still can get the normalised value"*.
 >
 > **Zoom.** Zoom is the JUCE view transform over the `zoom` parameter. It reflows: the view
-> bounds are divided by the zoom before the transform (`jam_ViewEditor.cpp:96`,
-> `jam_PluginEditor.cpp:63-70`). Glyphs rasterise at the scaled size
+> bounds are divided by the zoom before the transform (`jam_ViewEditor.cpp:96`).
+> Glyphs rasterise at the scaled size
 > (`jam_GlyphRasterizer.cpp:55-61`, `:463-465`). END's zoom command tells its panes to set
 > the parameter: *"how about EXCLUSIVE_ZOOM? default false, means all. true means focused
 > only"*.
@@ -1235,7 +865,7 @@ Any format should ultimately be supportable; CLAP is primary.
 >
 > **State transport.** ARCHITECT: *"enax extension or IPC, CHOOSE ONE FOR ALL"* (IPC for all
 > terminal state); *"why we cant simply call setStateInfo() and getStateInfo() as is?"*.
-> - Live state: one IPC lane (`jam::ValueTreeServer` in END, `jam::ValueTreeConnection` in the
+> - Live state: one IPC lane (`jam::ModelServer` in END, `jam::ModelConnection` in the
 >   plugin). It is one `juce::ValueTreeSynchroniser` over the plugin's model tree, and END
 >   attaches that tree under the pane row. END is the sole author of the size and the
 >   new-pane `cwd`.
@@ -1243,7 +873,7 @@ Any format should ultimately be supportable; CLAP is primary.
 >   into the `sessions` key of `END.settings`. At launch, it restores the sessions and gives
 >   each blob back through `setStateInformation` before the graph adds the plugin.
 >
-> This replaces the CLAP-extension mechanism above for state transport. ENAX keeps the peer
+> State transport is IPC. ENAX keeps the peer
 > hooks and the server port only. The lane identity read is VST2-only (`end/CLAUDE.md`, ENAX
 > Plugin Format).
 
@@ -1255,14 +885,6 @@ Any format should ultimately be supportable; CLAP is primary.
 
 | Remnant | Why |
 |---|---|
-| `jam::TextEditor` (jam_terminal/widgets/jam_TextEditor.h, 41 lines) | Base-only, no editing machinery; its contract is a `readOnly` flag + the `getTerminalContext` dynamic_cast leak (:31-34). One subclass. |
-
-> **[EXECUTED 2026-09-20]** The video lane (`jam_terminal/video/**`,
-> `transport/jam_TerminalCellFifo.h`, `jam_graphics/text/jam_Row.h`,
-> `jam_TerminalLine.h`) and `jam_terminal/model/jam_TerminalModel.*` are
-> deleted. The terminal seam is rebuilt later, against Document and
-> TextEditor.
-| `jam::MarkdownComponent` (43 + 279 lines) | Dual-path paint branching per block on backend; colours baked at construction from the wrong LookAndFeel (jam_MarkdownComponent.cpp:5-7 — the 601-assert bug, unfixable in this shape). |
 | `jam::MarkdownProjection` | Blocks store **resolved** colours (jam_MarkdownProjection.cpp:45-185) — appearance materialised into the Model. The projection concept survives; this implementation dies. |
 
 Confirmed absent (nothing to wipe): no CodeView/CodeEditor/Code-model classes exist
@@ -1274,19 +896,10 @@ in jam; no editable text buffer exists anywhere — the buffer is pure greenfiel
   / styleId 16b / hyperlinkId 16b), `Stamp` (style interning), `Grapheme` (cluster
   interning), `Hyperlink` (OSC 8), `AttributedString` (immutable runs, `toJuce()`).
   Shared across terminal / Vulkan / markdown.
-- **Processor side (reader thread):** `TerminalParser` + DispatchTable/CSI (complete
-  VT DFA), `TerminalVideo` (full VT execution — cursor/mode state only, no grid),
-  `TerminalTTY` posix/windows, `TerminalSkit` + Sixel/Kitty/iTerm2 decoders + GIF.
-- **Transport:** `TerminalCellFifo` — three SPSC rings (history/active/popback),
-  per-entry seqlock, drop-oldest. Production-complete.
-- **Mode state:** `TerminalModel` — lock-free parameter writes, DEC-mode bimap SSOT.
+- **Processor side:** `TerminalTTY` posix/windows, `TerminalSkit` + Sixel/Kitty/iTerm2
+  decoders + GIF.
 - **Input encoders:** `TerminalKeyboard` (VT/xterm/progressive), `TerminalMouse`
   (X11/UTF-8/SGR).
-- **Glyph pipeline:** `terminal::TextLayout` (UAX #29 + width arithmetic, Amendment 17).
-
-  > **[AMENDED 2026-09-13]** terminal::TextLayout was deleted in the AnsiDocument
-  > sprint; the write lane is AnsiDocument → GraphicsContext (drawCells/
-  > drawAttributedText).
 - **Pixel backend:** `jam::vulkan::LowLevelGraphicsContext` — full juce LLGC parity
   (dedicated Glyph/Path/Image/Transparency TUs).
 - **Document engine:** `jam::Document` + domain parsers, CAST-hardened.
@@ -1300,13 +913,11 @@ terminal**. Subsystem completeness ≠ architecture proven. The assembly is EVE.
 >   `TerminalModel`, `terminal::TextLayout` (§5.1 executed; `jam_terminal.h`
 >   includes none of them).
 > - **Parser:** `AnsiDocument` (§3.4 amendment).
-> - **Chain parts (jam_terminal/processor):** `TerminalFIFO` (a
->   `juce::OutputStream` over `juce::AbstractFifo`), `AnsiBuffer` (the chain
->   byte block, sized at prepare), `TerminalProcessor` (the chain member that
->   owns an output `TerminalFIFO`).
-> - **Writer:** `terminal::GraphicsEngine` on the TETRIS verbs `prepare` /
->   `process` / `reset`, with its draw scratch sized at `prepare`;
->   `terminal::GraphicsContext` is the juce LLGC that materialises cells.
+> - **Chain parts:** `jam::ByteFIFO` (a `juce::OutputStream`, `jam_ByteFIFO.h:20`),
+>   the input lane from the view to the TTY (`EVETerminalProcessor.h:374`);
+>   `TerminalProcessor`, the decoder.
+> - **Writer:** `jam::TerminalGraphicsContext`, the juce LLGC that materialises
+>   cells (`jam_TerminalGraphicsContext.h:71`).
 > - **Project chain:** `EVETerminalProcessor` (ruling: renamed from
 >   `EVEAudioProcessor`, the JFS chain isomorph).
 > - **Shared raster core:** `GlyphRasterizer` (§3.10).
@@ -1325,34 +936,11 @@ terminal**. Subsystem completeness ≠ architecture proven. The assembly is EVE.
    > **[AMENDED 2026-09-15]** Design closed by measurement: Document stays the
    > SSOT (no rewrite, ARCHITECT-ruled); `Document::Index` supplies lookup and
    > owns the residency tier (1/16-RAM hot window, watermark eviction,
-   > wire-byte spill, rehydrate). Implementation: PLAN-document-index.md sprint.
+   > wire-byte spill, rehydrate).
 2. **The widget** — plain `juce::Component` editor as pure view over the buffer;
-   read-only static mode; zero backend knowledge. Replaces the killed TextEditor/
-   MarkdownComponent.
+   read-only static mode; zero backend knowledge. `jam::TextEditor` is that widget
+   (`jam_TextEditor.h:121`).
 
-   > **[AMENDED 2026-09-15 — texteditor-viewport/config sprint]** Gap 2 is executed.
-   > `jam::TextEditor` is a `juce::Viewport` subclass. It owns its `AnsiDocument`,
-   > its `Document::Index` (wire codec included), and a nested `Content` painter.
-   > It is event-driven: `visibleAreaChanged` windows the index
-   > (`Index::setViewport (firstRow, lastRow)`) and sizes the content. The owner
-   > only sets child bounds. Font and colours resolve through the LookAndFeel
-   > chain (`StyleTheme::getMonoFont`, style-table colour ids).
-   >
-   > EVE rides the stock plugin_bootstrap chain with md overloads — no new
-   > patterns. `eve.md` is EVE's sole config+style document: carried as binary,
-   > seeded to `~/.config/end/eve.md` when missing, validated by
-   > `ConfigValidator`, hot-reloaded by the chain's `File::Watcher`, with
-   > binary-defaults fallback plus a `jam::MessageOverlay` validator-error
-   > surface when the disk copy is invalid. Its tables: `settings`
-   > (UI_SCALE, APPEARANCE → persisted-parameter subtree via the md
-   > `populateTree`), `UI_size` (SSOT — ViewLayout.md's table deleted),
-   > `colours` palette, `window` chrome, `style` (light/dark columns), `fonts`
-   > (mono record). `StyleManager` gained the `juce::ValueTree` lane with the
-   > `registerStyle (config, darkConfig)` reload API;
-   > `ConfigDocument::getValueTree` gained column selection (the `dark` tree).
-   > Sprint closed: 47 audit findings resolved or dispositioned, doxygen pass
-   > complete, superseded PLANs deleted.
-   >
    > **[AMENDED 2026-11-03 — config]** ARCHITECT: *"cancel the css, but WRITE
    > CORRECT md structure. BUT make eve config to organized like end. not just lazily
    > write all css var with double dash into table."*; *"css still the only SSOT. but
@@ -1373,61 +961,19 @@ terminal**. Subsystem completeness ≠ architecture proven. The assembly is EVE.
    >   A failure travels as `Id::message` to `EVEView::messageOverlay`; nothing
    >   asserts on `eve.md`. The `settings` lane formats its keys to tags
    >   (`ui scale` → `UI_SCALE`) in `SettingsDocument<ConfigDocument>::parse`.
-   > - The `style` / `UI_size` tables of the paragraph above are superseded.
 
-   > **[NEXT SPRINT — ruled 2026-09-15]** Build `jam::TextEditor` as a
-   > full-feature, vim-based text editor FIRST. The terminal wires into it
-   > afterwards, the way nvim hosts a terminal inside itself (reference:
-   > `~/Documents/Poems/dev/neovim/`). This inverts endless
-   > (`~/Documents/Poems/dev/endless/` SPEC.md:44-45, :98-152 — its modal
-   > visual/visual-line/visual-block selection and prefix-modal action registry
-   > are the feature SPEC lineage): not pseudo-vim bolted onto a terminal — a
-   > vim-based TextEditor, an actual FAST text-rendering `juce::Component`
-   > widget with an actual Viewport, scrollbars, and vim basic capability:
-   >
-   > - text editing
-   > - modal insert/normal/visual
-   > - configurable cursor shape — any codepoint is a valid cursor, emoji
-   >   included
-   > - terminal usage defaults: always insert mode, status bar hidden; Visual
-   >   mode enterable as a modal to copy any text in the buffer
-   >
-   > The ARCHITECTURE is designed correctly this time: a vim-based TextEditor;
-   > the terminal is its client.
-
-   > **[AMENDED 2026-09-20 — texteditor-foundation sprint]** Gap 2's mandate
-   > is executed as the foundation. `jam::TextEditor` moved to `jam_gui`; the
-   > Document and the codec are injected, and EVE owns the `AnsiDocument`.
-   > The widget paints through `GlyphArrangement` (`clear`/`shape`/`arrange`/
-   > `draw`), with cell metrics read from the LookAndFeel
-   > (`StyleCustom::getMonoMetrics`). `Document::Index` is the sole wrap
-   > owner.
-   >
-   > The editor is the plugin's main view — a sibling of `ViewEditor`. The
-   > status bar is the bottom `ViewPanel` row, wired through the Registry.
-   > State lives on the `MODE` parameter node (SPEC.md, State Model).
-   >
-   > The vim foundation covers: modes; counts; motions (`h j k l w b e 0 $
-   > gg G ctrl+u ctrl+d`); operators `d c y x p P`; `dd`, `cc`, `yy`; `o O i
-   > a I A`; visual character, line, and block selection with `d c y`; undo
-   > and redo as line-granular `juce::UndoableAction` transactions. Keys
-   > come from `eve.md` `## keys`.
-   >
-   > Open items, not yet ruled: cursor shape as an arbitrary codepoint, and
-   > the terminal-usage defaults (always insert mode, hidden status bar).
+   > **[AMENDED 2026-09-20]** Open items, not yet ruled: cursor shape as an arbitrary
+   > codepoint, and the terminal-usage defaults (always insert mode, hidden status bar).
 
    > **[AMENDED 2026-10-24 — texteditor-nvim-parity sprint]** ARCHITECT:
    > *"IDENTICAL UX PARITY with neovim, but not ALL THE COMPLETE FEATURES. only
    > core editing and navigation"*. The vim core is in `jam::TextEditor`.
    >
-   > **State.** It lives on the TextEditor's component node, not on a `MODE`
-   > parameter (SPEC.md, State Model).
-   >
    > **Status bar.** `jam::TextEditorStatusBar` is a child of the editor. It
    > binds the same node, has its own colour ids, and shows outside insert mode.
    >
-   > **Keys.** The bindings come from the `eve.md` sheets `## normal`,
-   > `## insert` and `## visual`. Dispatch is through the tables `getMotions()`
+   > **Keys.** The bindings come from the `## keys` table of `display.md`
+   > (`default-eve.md:34-59`). Dispatch is through the tables `getMotions()`
    > and `getActions()`.
    >
    > **Edits.**
@@ -1438,65 +984,27 @@ terminal**. Subsystem completeness ≠ architecture proven. The assembly is EVE.
    > - Every property of the editor state machine is on the node. The editor
    >   holds no member copy of mode, cursor, anchor, count or pending operator.
    >
-   > **Harness.** The processor loads the harness as an editable file buffer,
-   > with `jam::TerminalProcessor::load` (the Convolution model of §3.8). The
-   > old `EVETerminalProcessor::load` and its print helpers are deleted. The
-   > TextEditor owns no content: it pulls the processor's documents through the
-   > view getter, and tells edits and rehydrates the same way.
-   >
    > **Namespace.** The `jam::terminal` namespace is deleted. ARCHITECT: *"NO
    > FUCKING terminal namespace. DELETE. write functions at its correct
    > domain"*.
-   > - The classes are `TerminalGraphicsContext`, `TerminalGraphicsEngine` and
-   >   `TerminalTrueColours`.
-   > - The byte writers are statics of the engine, and `TerminalIndexedColours`
-   >   holds the indexed-colour statics.
+   > - The class is `TerminalGraphicsContext` (`jam_TerminalGraphicsContext.h:71`).
    > - `jam::Format` holds `appendDecimal` and `appendUtf8`.
-3. **Terminal LLGC completion** — geometry parity only (text goes through jam's
-   pipeline, §3.6). Six stubs at jam_TerminalGraphicsContext.h: `fillPath`/
-   `clipToPath` (:344, :332), `drawImage`/`clipToImageAlpha` (:345, :333),
-   transparency layers (:341-342), plus trivial `getPreferredImageTypeForTemporaryImages`/
-   `getFrameId` (:360, :366). Reference: the Vulkan twin's structure; oracle: juce
-   software renderer. Image degradation ladder: Kitty/`END;` protocol where the
-   receiver supports it (EVE itself always does — both ends of the wire are ours),
-   half-block cells (▀, 2px/cell) on dumb terminals.
-
-   > **[AMENDED 2026-09-13]** Kitty is ruled dead — stateful, bidirectional,
-   > renderer-aware, not a writer's protocol. The shipped ladder is iTerm2
-   > OSC 1337 (TerminalITerm2Encoder, decoder round-trip proven) + half-block
-   > fallback.
-
    > **[AMENDED 2026-10-30]** Kitty returns as a read lane. ARCHITECT: *"restore
    > kitty back from past commit, we still need to provide the lane to support
    > natively third party CLI."* Third-party images are taken over and shown by the
    > Preview component; the terminal never renders them (§3.11).
 
-   > **[AMENDED 2026-09-13]** Gap 3 is executed this sprint — all placeholders
-   > resolved under the cell law, proven by the llgc_parity harness. Gap 4
-   > (Vulkan cell-grid adapter) remains open — viewer text currently routes
-   > through stock TextLayout shaping.
-4. **Vulkan cell-grid adapter** — AttributedChar grid → glyph atlas rendering path
+3. **Vulkan cell-grid adapter** — AttributedChar grid → glyph atlas rendering path
    in jam_vulkan (does not exist; endless renders in-app today).
-5. **Markdown as projection into the buffer** — Whelmed's producer: Document parse →
+4. **Markdown as projection into the buffer** — Whelmed's producer: Document parse →
    attributed logical lines with style *roles* (never resolved colours), same buffer,
    same widget.
-6. **[ADDED 2026-10-30] Preview component** — §3.11. One `juce::Component`, two
-   layouts (overlay on a cell box, native column), still images and looping GIFs.
-   Foundation: `PLAN-eve-terminal-protocol.md` Step 12e-12g.
-7. **[ADDED 2026-10-30] SKiT lanes** — DCS (Sixel) and APC (Kitty) envelopes beside
+5. **[ADDED 2026-10-30] SKiT lanes** — DCS (Sixel) and APC (Kitty) envelopes beside
    OSC 1337 (iTerm2); each decoder metadata-only on the tick. Foundation: Steps
    12b-12d.
-8. **[ADDED 2026-10-30] File Tree** — the optional left panel (§3.11).
-9. **[ADDED 2026-10-30] `ls` navigation** — click and labelled jump over the file
-   list, rewritten from scratch over `pen.link` and the cell attributes (§3.11).
-10. **[ADDED 2026-10-30] Markdown panel** — `jam::MarkdownComponent` as a full-view,
-    read-only sibling of the TextEditor, loaded by an event from `ls` (§3.11).
-
-Related defect, already root-caused this session (fix rides the rewrite): cast
-`--help` breaks because MarkdownComponent bakes colours pre-`setLookAndFeel`
-(601× juce_LookAndFeel.cpp:94) and style.css carries one stale id
-(`--Markdown--syntaxTypeColourId`, removed from ColourIdMap — enum gap at 0x4400012)
-and lacks `--Markdown--tableHeaderBackgroundColourId`.
+6. **[ADDED 2026-12-01] FuzzyFinder** — §3.11. `FinderComponent` in a `jam::PopupMenu`
+   (ruling 67), with `jam::SearchBar`, two `jam::FileTreeComponent`s and the Preview
+   host, opened by ctrl+f at the active prompt. Plan: `PLAN-fuzzy-finder.md`.
 
 ---
 
@@ -1518,11 +1026,10 @@ Two jaws of the vise; both converge on the backend-swap proof:
 4. **CLAP / END hosting** — last, after the foundation is proven; unblocks on the
    jam clap hardening track.
 
-5. **[ADDED 2026-10-30] Finder/Explorer parity** — fzf with `bin/fzf-preview.sh`
+5. **[AMENDED 2026-12-01] Finder/Explorer parity** — fzf with `bin/fzf-preview.sh`
    (`imgcat`, `kitten icat`, `chafa`): the selected PNG and GIF fill the preview box
    with their aspect ratio, the GIF loops, the terminal never stalls. `ls`: entries
-   click and jump; the File Tree, the Preview column and the Markdown panel follow
-   the selection (§3.11).
+   click and jump. ctrl+f opens the FuzzyFinder at the active prompt (§3.11).
 
 Acceptance test for the core property, stated now: fill a session with known
 content; resize narrow, then back; the SSOT and the re-derived layout are
@@ -1540,8 +1047,8 @@ byte-identical to the original. No surveyed terminal passes this today (§1).
    parse so TerminalParser becomes a literal Document domain. Real but separable
    engine work; the retirement-boundary wiring (§3.4) needs neither seam crossed.
    Deferred unless ARCHITECT pulls it forward.
-3. **Path/image degradation policy on the ANSI backend** — per-stub policy table
-   (§5.3.3) to be fixed in SPEC.
+3. **Path/image degradation policy on the ANSI backend** — per-stub policy table,
+   to be fixed in SPEC.
 4. **Scrollback bound / spill-to-storage** — "above the grid is storage"; the
    storage tier (memory cap, disk spill, daemon persistence) is an END-transport
    era decision.
@@ -1590,8 +1097,6 @@ byte-identical to the original. No surveyed terminal passes this today (§1).
 > - *"CONTRACT NON-NEGOTIABLE… 0 copy 0 mutations 0 temp containers 0 shadow
 >   state 0 handroll method 0 hack… MUST USE FRAMEWORK API to its fullest
 >   extent… always UNIDIRECTIONAL"*.
-> - The reader-thread rule above now binds `processBlock`, the clock that
->   drains the bytes.
 
 > **[AMENDED 2026-10-27 — non-negotiables, ARCHITECT verbatim]**
 >
@@ -1606,10 +1111,8 @@ byte-identical to the original. No surveyed terminal passes this today (§1).
 >   direction of APVTS."* Each parameter has one writer thread.
 > - *"all terminal events including OSC 133 and future shell integration is
 >   jam::Model parameter, still attached to APVTS"* — a new terminal state is a
->   new `model.md` row, never a new channel.
+>   new `parameters.md` `## model` row, never a new channel.
 > - *"make it consistent then"* — one prepare path, `prepareToPlay`.
-> - One serial context for PTY readiness and the clock; zero-sample ticks;
->   `spec.maximumBlockSize == tty.readChunkSize`.
 > - *"my rulings must be documented comprehensively, so no more violation how
 >   to design, extend, and scale the ARCHITECTURE and topology"*.
 
