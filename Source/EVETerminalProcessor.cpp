@@ -181,40 +181,15 @@ void EVETerminalProcessor::registerEvents()
         Id::command,
         [this] (const juce::Identifier&, const char* name, int size)
         {
-            const auto numBytes { size + nullTerminatorBytes };
-
-            if (size > 0 and numBytes <= commands.getFreeSpace())
-            {
-                commands.write (name, static_cast<size_t> (size));
-                commands.writeByte (static_cast<char> (Chars::nullCharacter));
-                commands.flush();
-                state.storeValue (
-                    terminalTag,
-                    Id::numCommands,
-                    state.getParameter<jam::Parameter<int>> (terminalTag, Id::numCommands)
-                            ->getValue()
-                        + 1);
-            }
+            if (size > 0)
+                addToLane (commands, Id::numCommands, name, size);
         });
 
     events.add<const char*, int> (
         Id::finderRequest,
         [this] (const juce::Identifier&, const char* request, int size)
         {
-            const auto numBytes { size + nullTerminatorBytes };
-
-            if (numBytes <= finderRequests.getFreeSpace())
-            {
-                finderRequests.write (request, static_cast<size_t> (size));
-                finderRequests.writeByte (static_cast<char> (Chars::nullCharacter));
-                finderRequests.flush();
-                state.storeValue (
-                    terminalTag,
-                    Id::numFinderRequests,
-                    state.getParameter<jam::Parameter<int>> (terminalTag, Id::numFinderRequests)
-                            ->getValue()
-                        + 1);
-            }
+            addToLane (finderRequests, Id::numFinderRequests, request, size);
         });
 
     for (const auto& id : { Id::preview, Id::title, Id::foregroundProcess, Id::cwd })
@@ -319,6 +294,28 @@ void EVETerminalProcessor::applyToLane (jam::ByteFIFO& lane, const std::function
 
             return size;
         });
+}
+
+void EVETerminalProcessor::addToLane (jam::ByteFIFO& lane, const juce::Identifier& countId, const char* data, int size)
+{
+    const auto numBytes { size + nullTerminatorBytes };
+
+    if (numBytes <= lane.getFreeSpace())
+    {
+        lane.write (data, static_cast<size_t> (size));
+        lane.writeByte (static_cast<char> (Chars::nullCharacter));
+        lane.flush();
+        state.storeValue (
+            terminalTag,
+            countId,
+            state.getParameter<jam::Parameter<int>> (terminalTag, countId)
+                    ->getValue()
+                + 1);
+    }
+    else
+    {
+        jassertfalse;
+    }
 }
 
 void EVETerminalProcessor::applyFinderRequests (const std::function<void (std::string_view)>& callback)

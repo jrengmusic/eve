@@ -161,6 +161,7 @@ private:
      * A change of a property of the `terminal` tree runs the handler of `terminalEvents` for that property, when a handler exists.
      * The handlers cover `Id::numCommands`, `Id::numGridEvents`, `Id::clipboard`, `Id::shellExited`, `Id::shellNotFound`, `Id::zoom`, `Id::width`, `Id::height`,
      * `Id::firstLine`, `Id::markdownFile`, and, when `JAM_USING_PROFILER` is set, `Id::numPrompts`.
+     * A change of a property of the `finder` tree runs the handler of `finderEvents` for that property, when a handler exists.
      * A change of `Id::activeGridStart` on the `gridStarts` tree while an editor is in `open` mode resets `Id::page`, scrolls to the active list, and repaints the editor.
      *
      * The base class gets every change.
@@ -318,8 +319,28 @@ private:
 
     void showMenu (juce::Component& finder, const juce::File& directory);
 
-    void setFinderRequest (std::string_view arguments);
+    void setFinderMenu();
 
+    /**
+     * @brief Writes a finder request to the `finder` tree of the terminal Model, then sets the `finderDirectory` row of the terminal tree.
+     *
+     * Each key of the `FinderRequest` table takes its value from @p arguments, or is removed when @p arguments has no value for it.
+     * `Id::sink` takes @p sink. The directory is the value of the `dir` key, or the cwd of the terminal.
+     *
+     * @param arguments  The `key=value;…` text of the request; empty for a ctrl+f request.
+     * @param sink       The sink of the request: empty for a protocol request, `open` for a ctrl+f request.
+     */
+    void setFinderRequest (std::string_view arguments, const juce::String& sink);
+
+    /**
+     * @brief Ends a finder request.
+     *
+     * An accepted query is appended to the history file of the `history` key, when the key is set.
+     * A request with no sink gets its reply on the pty through setFinderReport(). A request with a sink runs that sink when the status is OK.
+     * Then clears the `finderDirectory` row of the terminal tree. Asserts that a sink that is not empty is in `sinks`.
+     *
+     * @param finder  The `finder` tree of the terminal Model.
+     */
     void invokeSink (const juce::ValueTree& finder);
 
     int getFinderHeight (const juce::File& directory, const jam::StyleCustom& style, int availableHeight) const;
@@ -415,6 +436,14 @@ private:
      */
     void registerTerminalEvents();
 
+    /**
+     * @brief Adds the handlers of the `finder` tree properties to `finderEvents`.
+     *
+     * The `status` handler dismisses all active menus when the status is set and is not `jam::FinderComponent::runningStatus`.
+     * The `numFinderSnapshots` handler runs setFinderMenu().
+     */
+    void registerFinderEvents();
+
     /** @brief Registers EVE's `open` mode and status bar colour on each `jam::TextEditor` of the view. */
     void registerOpenMode();
 
@@ -429,6 +458,7 @@ private:
     jam::SharedInstance<map::CommandId> commandId { std::in_place };
     jam::SharedInstance<map::MatrixCommandId> matrixCommandId { std::in_place };
     jam::SharedInstance<map::FinderCommandId> finderCommandId { std::in_place };
+    jam::SharedInstance<map::FinderRequest> finderRequest { std::in_place };
 
     /** Command manager of the view. It registers the commands of the view and matches the key presses against the key sheet from addCommands(). */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
@@ -437,8 +467,9 @@ private:
     jam::MessageOverlay messageOverlay;
 
     jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> terminalEvents;    ///< Handlers of the `terminal` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
-    jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> sinks;
-    jam::FinderIndex finderIndex { getTerminalProcessor().getModel(), Id::cacheName };
+    jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> finderEvents;      ///< Handlers of the `finder` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
+    jam::Function::Map<std::string_view, jam::Function::pointerCapacity, void (const juce::ValueTree&)> sinks;
+    jam::FinderIndex finderIndex { getTerminalProcessor().getModel(), Id::cacheName, ProjectInfo::versionString };
 
     /** @brief Styles of the ephemeral components. Each style is owned here and cleared with the components. */
     jam::Owner<jam::StyleCustom> ephemeralStyles;

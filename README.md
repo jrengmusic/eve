@@ -61,7 +61,7 @@ Standalone, VST, VST3 and AU, on macOS (Intel and Apple silicon) and Windows. EN
 
 ## How
 
-**Requirements:** a C++17 compiler (Xcode clang on macOS, MSVC on Windows), CMake 4.2 or newer, Ninja, and the JAM framework beside this repository (`../jam`). JUCE 8.0.14 sits at `../../JUCE`; the build patches a cached copy of it.
+**Requirements:** a C++17 compiler (Xcode clang on macOS, MSVC on Windows), CMake 4.2 or newer, Ninja, and the JAM framework beside this repository (`../jam`). JUCE 8.0.17 sits at `../../JUCE`; the build patches a cached copy of it.
 
 ```bash
 cast cast/spell.md --debug
@@ -76,7 +76,7 @@ On first launch, EVE writes its app config to `~/.config/end/eve/display.md`: di
 | Preview column (images, GIF animation) | In progress |
 | Terminal images taken over from iTerm2, Sixel and Kitty, shown by Preview | In progress |
 | Column lists from `ls`, in OPEN mode; `ctrl+shift+j` and `ctrl+shift+k` move the column list | Done |
-| FuzzyFinder at the prompt: fzf search and Finder browse | Planned |
+| FuzzyFinder at the prompt: fzf search and Finder browse | In progress |
 | Markdown files open as a full view, rendered as Whelmed renders them | In progress |
 
 ---

@@ -19,7 +19,7 @@ ARCHITECT can shift a design at any part: *"plausible at execution on each plan,
 |---|---|---|---|
 | 1 | Markdown opens as an ephemeral component | Done 2026-11-08. `EVEView::addMarkdown` (`EVEView.cpp:790-834`), the `markdownFile` row (`:340-359`). File deleted 2026-12-01. | |
 | 2 | `PLAN-finder-2-preview.md` | Written. Not locked. | 1 |
-| FuzzyFinder | `PLAN-fuzzy-finder.md` | Written 2026-12-01. Not locked. | 2 |
+| FuzzyFinder | `PLAN-fuzzy-finder.md` | Code done, then replaced by `PLAN-finder-3-anywhere.md`. Rulings 71 to 78 moved here. File deleted 2026-12-03. | 2 |
 
 Parts 3, 4 and 5 were deleted 2026-11-08. Parts 6 to 10 were deleted 2026-12-01.
 
@@ -27,9 +27,14 @@ Plans outside the numbered parts, tracked here:
 
 | Plan | Status |
 |---|---|
-| `PLAN-text-editor-absorption.md` | Locked 2026-11-07. Steps 11 and 13 superseded by `PLAN-style-isomorphism.md` (`:3`). Steps 14 to 16 discarded: ARCHITECT *"discard all alternate scrollbar. remove all instrumentation."* |
-| `PLAN-style-isomorphism.md` | Locked. Step 10 is open: `ENDLookAndFeel::setColours` still has its pairing table (`end/Source/lookAndFeel/ENDLookAndFeel.cpp:521-541`). Step 11's width is END's `## scrollbar` `thickness` row (`end/Source/config/theme/gfx/theme.md:108-120`). |
+| `PLAN-text-editor-absorption.md` | Locked 2026-11-07. Steps 11 and 13 superseded by `PLAN-style-isomorphism.md` (`:3`). Steps 14 to 16 discarded: ARCHITECT *"discard all alternate scrollbar. remove all instrumentation."* The file is not in the eve root. |
+| `PLAN-style-isomorphism.md` | Locked. Step 10 is open: `ENDLookAndFeel::setColours` still has its pairing table (`end/Source/lookAndFeel/ENDLookAndFeel.cpp:521-541`). Step 11's width is END's `## scrollbar` `thickness` row (`end/Source/config/theme/gfx/theme.md:108-120`). The file is not in the eve root. |
 | `PLAN-Grand-Scheme.md` | Founding RFC and architecture rulings. Not a step plan. |
+| `PLAN-finder-3-anywhere.md` | Open. |
+| `PLAN-finder-model.md` | Open. Steps 1 to 9 and 11 are in the code (`jam_FinderIndex.h`, `jam/cast/finder.md`). |
+| `PLAN-index-lane.md` | Open. Steps 6 and 7 are in the code (`jam_FinderIndex.cpp`). |
+| `PLAN-preview-layout.md` | Done. `PLAN-instant-preview.md` replaced Step 1. File deleted 2026-12-03. |
+| `PLAN-instant-preview.md` | Done 2026-12-03, with the runtime fixes R1 to R3. File deleted at the sprint log. |
 
 ## The contract of every part
 
@@ -108,6 +113,14 @@ In rulings 17, 19, 20, 23, 24 and 27, `MarkdownComponent` names the read-only `j
 68. *"this ours, what stopping us to set not to ignore keypress?"*
 69. *"this is gui, but inline with eve terminal, so it must be using the SSOT Style, StyleTerminal? be careful with this is logical pixel, the exact same Style used by tit for monospaced cell"*
 70. *"what did you not understand about our Finder is fzf parity feature?"*, with the fzf screenshot: the dropdown spans the full terminal width under the prompt row; the list fills the left half; the preview fills the right half.
+71. *"FinderComponent is MatrixComponent with fixed 3 panes: 2 ROWS. Top row: 1 line TextEditor, full width (after padding top parent padding) Bottom row, 2 column: Left and right pane."*; *"Open finder default: Finder mode. focused on left pane"*; *"press `i` at Finder mode, change mode to Fuzzy, move focus to SearchBar, type, fuzzy filter the result, blank shows all (exactly like fzf)"*; *"esc (once) at Finder mode, exit Fuzzy mode, enter Finder mode again. hjkl navigate, hl to switch pane focus, enter at file open known type, enter at directory cd to that directory and close FinderCompoenent"*; *"FinderComponent left default pane, top most must also have ../ so we can always traverse above current cwd parent"*
+72. *"correction, `enter` browse, open the path in Finder, `shift+enter` cd to selected"*; *"folder : cd"*, *"file : open file"*
+73. *"open at home, empty?"*; *"search bar should be pinned on top, exactly like fzf"*; *"no pane outline? where should i now where am i at? look at TIT HistoryView, this is IDENTICAL"*; *"outline for focused pane, highlight selection follow focus, correct colourId, iconId"*; *"this is too wide, must be `inside` EVE bounds, with inner padding (STYLE DRIVEN from css)"*
+74. *"you are not using jam::Model for MatrixComponent? FinderComponent is stateless? manual management state machine? not FULLY EVENT DRIVEN?"*; *"no change to jam::Model"*
+75. *"you should not run audit before my runtime test"*
+76. (2026-12-02, runtime test) *"GARBAGE - why only 2 lines? - why pane outline cut off? be careful not to break terminal rendering, this symptoms of gui rendering are garbage - pressing `i` hang indefinitely, after couple of min, focus goes to searchbox, but keep spinning, message thread blocked"*; *"always from LEFT to RIGHT. LEFT is PARENT, so maximum num file(s) on PARENT. RIGHT would show scrollbar automatically when the content file(s) exceeds"*. The left pane at open: ARCHITECT's selection *"cwd's contents"*. It replaces the ruling 72 selection *"The cwd's parent folder"*.
+77. (design) *"why using box characters at all???? THIS IS GUI COMPONENT, NOT TUI"*; *"what is setEntries? wrong semantics the component could be on demand, create and destroy. cwd file tree could be created as Document in bg, in parallel, instaneously, complete AST, parse once, memoized, cache, complete at creation, zero copy, zero alloc, zero mutation, ZERO RULES APPLIED. we probably need to re-index one level parent up, once cwd changed, so it's always recursive to childern"*; *"what can we learn from ~/Documents/Poems/dev/fzf/ ? Why we cant be faster? we can parse simd, in parallel, memoized, we never copy, it does not make any sense"*; *"jam::Array<juce::String> ??? why not using jam::Strings"*; *"why 2 lookup table? Document is the SSOT, meaning FuzzyFinder model is wrong"*
+78. (style) ARCHITECT's selection *"StyleTerminal, by sheet (Recommended)"*, then *"it should one lane StyleCustom::drawPaneOutline only, monospaced/cell vs pixel decided by style.css if both terminal (tit, cast) not using that path, then fix it"*
 
 ## Questions no read answers
 

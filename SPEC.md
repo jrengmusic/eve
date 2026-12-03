@@ -224,15 +224,25 @@ among ours.
       command runs on the instance that read it, through its text editor's
       command chain, `EVEView::invokeCommand`), `preview`
       (`path=` an absolute path, with `width=` and `height=` in cells; an empty path
-      shows nothing). The `eve` command emits them. Shell integration puts it on
+      shows nothing), `finder` (the keys of the `FinderRequest` table in
+      `jam/cast/finder.md`). The `eve` command emits them. Shell integration puts it on
       `PATH`, so any child process can run it.
+    - The `finder` reply. EVE writes one reply to the pty for each `finder`
+      request: `ESC ] 1337 ; EVE; finder ; status=<n> ; key=<base64 key> :
+      <base64 selection> BEL` (`jam_TerminalProcessor.cpp:1383-1392`). Status 0 is
+      accept, 1 is no match, and 130 is interrupt (`jam_FinderComponent.h:9-12`).
+      ARCHITECT asked for *"the most terminal conformance behavior"*: a protocol
+      request always gets its reply. The `sink` row is internal to ctrl+f, which
+      sets `sink=open` and gets no reply. An accepted query is appended to the
+      `history` file in EVE's user cache directory, beside the `index` cache
+      (`jam_FinderIndex.cpp:6-7`).
     - State and commands. ARCHITECT: *"all state machine that drives/driven by
       terminal "command" should be registered as non-automatable parameter to
       Model"*; *"all operations/methods from/to terminal registered to
       CommandManager as SSOT callback"*; *"CommandManager functions could be
       triggered by events from Parameter, assigned keyboard shortcut,
       anything"*. A command goes through the `commands` lane and the
-      `numCommands` Model row to `CommandManager::invokeDirectly` on the
+      `numCommands` Model row to `EVEView::invokeCommand` (each text editor's `invoke`) on the
       message thread. The `preview` path is a Model row.
     - The `preview` operation is the native image signal. ARCHITECT: *"this also
       open seam for our SKiT API to access via shell script. so it's not hardcoded
@@ -353,7 +363,7 @@ always UNIDIRECTIONAL, always SSOT, no copy, no shadow state"*.
 | Component | Position | Job |
 |---|---|---|
 | **Terminal** | center core | Renders the content SSOT + active grid; input → PTY |
-| **FuzzyFinder** | ephemeral dropdown at the active prompt | `FinderComponent` in a `jam::PopupMenu`: `jam::SearchBar`, two `jam::FileTreeComponent`s and the Preview host; fzf search and Finder browse |
+| **FuzzyFinder** | ephemeral dropdown at the active prompt | `jam::FinderComponent` in a `juce::PopupMenu`: a `jam::MatrixComponent` of `SearchPane`, `ListPane` (`DirectoryListComponent`) and `PreviewPane`; fzf search and Finder browse |
 | **Preview** | the FuzzyFinder right pane, or in the terminal cells | v1: images (SKiT decoder formats) + read-only text/code |
 
 All Components are peers in the app layout. An ephemeral component comes and goes without
@@ -553,11 +563,13 @@ layout event only).
          *"apply is operational … the body of `apply` are `set` operation"*.
          `apply` stays on lane drains and operations (`applyPendingData`,
          `applyBytes`, `applyWinsize`).
-   - The TextEditor is the receiver. It builds every history block of the swap
-     (`TerminalSwap::linesPerBlock` lines each), from the tail block to the head
-     block, and it builds a resident block again when its line count, its open end
-     or its file links changed (`TextEditor::addBlocks`). A
-     resize or a font change lays out the resident blocks again. ARCHITECT:
+   - The TextEditor is the receiver. A job builds each history block of the swap
+     (`TerminalSwap::linesPerBlock` lines each) off the message thread, from the tail
+     block to the head block. A job builds a resident block again when its line count,
+     its open end or its file links changed (`TextEditor::addBlocks`). On the message
+     thread, `TextEditor::setNextBlock` lays out at most one block in each step. A
+     resize or a font change marks every block, and the steps lay out the blocks one
+     at a time, the block at the view first. ARCHITECT:
      *"can we make it always O(1)?"*
    - Full throttle. ARCHITECT: *"the events chain should not be manually
      managed, lock free, wait free, yield free, always full throttle"*. Each
@@ -741,6 +753,17 @@ deleted"*; *"TextEditor now serves as the SSOT of Text rendering widget. setRead
 (true), becomes preview widget."*; *"images, including mermaid now delegated to
 ImagePreviewComponent, TextEditor only holds the layout"*. Each `MarkdownComponent` below
 names the read-only `TextEditor`.
+[AMENDED 2026-12-03] ARCHITECT: *"TextEditor now serves as the SSOT of Text rendering
+widget. setReadOnly (true), becomes preview widget FOR MARKDOWN, StyleMarkdown"*;
+*"TextEditor now serves as the SSOT of Text rendering widget. setReadOnly (true), becomes
+preview widget FOR code with monospace, StyleTerminal."*; *"IF you can ensure, the
+rendering ALWAYS INSTANT, never block message thread"*; *"text is text, layout is layout,
+everything IS IDENTICAL, SSOT. the only difference is: LookAndFeel."*
+- Every document reaches the `TextEditor` through `setDocuments`, as documents of at
+  most `TerminalSwap::linesPerBlock` lines. The preview `ParseJob` builds them off the
+  message thread.
+- The preview shows the content on top and the metadata under it
+  (`FilePreviewComponent`).
 - ARCHITECT: *"probably the metadata rows could use MarkdownComponent with frontmatter?
   we dont need to reinvent nor handrolling anything"*; *"no. only metadata. no tags."*
 - Metadata is free data. ARCHITECT: *"frontmatter should be free to add/config, what
@@ -749,8 +772,13 @@ names the read-only `TextEditor`.
   closed table mean the slots fixed but still configurable for any svg / codepoints just
   like colour and font"*.
 - Images: the image, with the metadata under it.
-- Text/code: the metadata and a fenced block of the first 1 MiB.
+- Text/code: the documents of the file in a read-only `TextEditor` with `StyleTerminal`,
+  with the metadata under it. The text has no fence and no size limit.
+- Markdown: the documents of the file in a read-only `TextEditor` with `StyleMarkdown`,
+  with the metadata under it.
 - Binary: the metadata only.
+- Mermaid: the `TextEditor` draws the image of a diagram only for a visible box
+  (`TextEditor::setDocumentImages`), and the `ImagePreviewComponent` paints it.
 
 **Preview is one component** [2026-10-30]. ARCHITECT: *"Preview need component,
 not inlined. Because we also want gif to be animated, that's need timer."*;
@@ -764,7 +792,8 @@ dictate the layout, and what command tell them to be visible."*
   Markdown like current whelmed render the harness, it's always read-only
   anyway"* — a read-only `jam::TextEditor` (registered as `Id::markdown`,
   `EVEView::registerViewComponents`) as a full-view sibling of the terminal TextEditor.
-  `EVEView::addMarkdown` loads the document with `setDocument`.
+  `EVEView::addMarkdown` loads the document with `setDocument`, which gives it to
+  `setDocuments`.
   ARCHITECT: *"MarkdownComponent basically done, tested, so we only need to wire
   the event driven mechanics"*.
   [AMENDED 2026-11-07] ARCHITECT: *"MarkdownComponent serves the same contract, if
@@ -960,10 +989,11 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
   `[AMENDED 2026-11-19]`.
 - **Pull:** on each vblank of its display (`juce::VBlankAttachment`), the
   TextEditor calls the view getter. The getter flushes the terminal Model and
-  gives the swap. The TextEditor builds every history block of the swap
-  (`TerminalSwap::linesPerBlock` lines each) and the live block, then sets the
-  content size, then scrolls to the tail in terminal mode when the view sat at the
-  tail before the update (`TextEditor::addBlocks`).
+  gives the swap. The TextEditor installs each finished history block job
+  (`TerminalSwap::linesPerBlock` lines each) and the finished live block job, then
+  sets the content size, then scrolls to the tail in terminal mode when the view sat
+  at the tail before the update (`TextEditor::addBlocks`). Then
+  `TextEditor::setNextBlock` lays out at most one more block.
 - **Layout state** (advances, rows, row heights) lives on each line as value
   data.
 - **Geometry:** the TextEditor keeps one `Document::Index` for each resident
@@ -1117,11 +1147,14 @@ later sprints implement it.
 | Next column list | `ctrl+shift+k` | | |
 | Previous column list | `ctrl+shift+j` | | |
 | Return to terminal | `escape` | | |
-| Close the panel | | `cmd+w` | `cmd+w`, `escape` in the tree |
+| Close the panel | | `cmd+w` | `cmd+w`; `escape` in the search bar, when the finder opened in it |
 | Open the finder (from Terminal) | | | `ctrl+f` |
 | Tree down, up, left, right | | | `j` `k` `h` `l` (and the arrows; `return` opens a folder) |
 | Type in the search bar | | | `i` |
-| Return to the tree | | | `escape` in the search bar |
+| Return to the tree | | | `escape` in the search bar, when the finder opened in the tree |
+| Accept the row | | | `return` in the search bar |
+| Mark the row, then move down | | | `tab` |
+| Previous query, next query | | | `ctrl+p`, `ctrl+n` in the search bar |
 
 Under END, END's prefix layer takes `o` for OPEN. The hosted EVE drops its own `open` row.
 

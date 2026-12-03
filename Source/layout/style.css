@@ -1350,12 +1350,17 @@
     infoCanvasHeight: 6.25;
     wardleyAcceleratorBarb: 0.5;
     wardleyStrategyLabelOffset: 0.625;
-    --PaneComponent--paddingTop: 0em;
-    --PaneComponent--paddingRight: 1em;
-    --PaneComponent--paddingBottom: 0em;
-    --PaneComponent--paddingLeft: 1em;
+    --PaneComponent--padding: 4;
+    --PaneComponent--paddingTop: 4;
+    --PaneComponent--paddingRight: 4;
+    --PaneComponent--paddingBottom: 4;
+    --PaneComponent--paddingLeft: 4;
     --PaneComponent--cornerSize: 3;
     --PaneComponent--lineThickness: 1;
+    --SearchBar--paddingTop: 4;
+    --SearchBar--paddingRight: 4;
+    --SearchBar--paddingBottom: 4;
+    --SearchBar--paddingLeft: 4;
     --ScrollBar--thickness: 8;
 }
 

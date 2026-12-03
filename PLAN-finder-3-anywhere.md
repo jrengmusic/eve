@@ -39,10 +39,10 @@ Steps 5 to 13 of `PLAN-fuzzy-finder.md` are in the code:
 
 ## Overview
 
-The finder becomes an fzf-isomorphic component in a new jam module, `jam_finder`. Three hosts use one source:
+The finder becomes an fzf-isomorphic component in a new jam module, `jam_finder`. Two hosts use one source:
 1. EVE (GUI, `jam::PopupMenu` at the prompt).
 2. A request on the EVE terminal protocol, from any client in an EVE terminal. The selection returns as a reply on the same lane.
-3. A console CLI in the tit form, which draws the same components in cells under tmux and writes the selection to stdout.
+3. [REMOVED 2026-12-03] A console CLI in the tit form. ARCHITECT: *"no cli, no error with tmux, it's only one liner conf."* Under tmux, the `eve finder` client reaches EVE through the tmux passthrough (`Source/shell/eve:50-51`).
 
 The index is any list of lines. The default source is the walk of the cwd. A new `jam::RangedDirectoryIterator` does the walk with no stat for each entry, on a pool that the index owns. A copy of the complete index is on disk in `~/.cache/eve`.
 
@@ -267,7 +267,7 @@ CONDUCTOR validates each step before the next one, against MANIFESTO.md (BLESSED
 **Action:**
 1. `getPaneMetric` reads the config of `StyleManager::getStyleSheet()`, the form of its siblings (A24, fault 3). `isCellGrid` keeps the `sheet` test.
 2. Add a colour row for `juce::ListBox::backgroundColourId` to the jam colour-id table, in the form of the `TextEditor` colour rows. Add `--ListBox--backgroundColourId: transparent` to `.appearance` and `.appearance.DARK` of `style.css` (fault 4). CONDUCTOR reads the `TextEditor` colour row form in `jam/cast/style.md` and pastes it into the prompt.
-3. `PreviewPane`: a `ParseJob` (form A23) maps the file and parses it on `FinderIndex::indexJobs`. It publishes the document through a Mailbox. `handleAsyncUpdate` sets the content (fault 5). A new `path` removes the running job first.
+3. `PreviewPane`: a `ParseJob` (form A23) maps the file and parses it on the pane's own `parseThreads` pool (`jam_PreviewPane.h:49`). `handleAsyncUpdate` builds the complete `FilePreviewComponent` from each finished job of the current `path` (`jam_PreviewPane.cpp:107-124`, fault 5). A new `path` replaces the job in its slot (`parseJobs.setJob`, `:68`).
 **Inventory:** A23, A24; P6.
 **Validation:** R73 *"STYLE DRIVEN from css"*. R76 *"message thread blocked"* is gone: `jam_finder` has no wait with no limit on the message thread.
 
@@ -306,9 +306,9 @@ CONDUCTOR validates each step before the next one, against MANIFESTO.md (BLESSED
 ### Step 10: The `eve finder` client
 **Scope:** `eve/Source/shell/eve`; `eve/Source/shell/powershell_integration.ps1`.
 **Action:**
-1. `eve finder [key=value …]`: under `$TMUX`, `exec finder "$@"` (tmux drops OSC 1337, A31).
-2. Else:
-   1. Save the tty mode. Run `stty raw -echo`.
+1. `eve finder [key=value …]`: under `$TMUX`, the request goes in a tmux passthrough (`ESC P tmux; … ESC \`). ARCHITECT: *"no cli, no error with tmux, it's only one liner conf."*
+2. In both cases:
+   1. In a subshell, save the tty mode and set the trap that restores it. Run `stty -echo -icanon`: ctrl+c stays a signal (`PLAN-finder-model.md:181`).
    2. Write `ESC ] 1337 ; EVE ; finder ; <encoded keys> BEL` to `/dev/tty`.
    3. Read `/dev/tty` up to BEL. Restore the mode.
    4. Decode the payload (`base64 -d`).
@@ -326,7 +326,8 @@ CONDUCTOR validates each step before the next one, against MANIFESTO.md (BLESSED
 3. `getFinderHeight` reads the index through `FinderIndex` (`:918-931`).
 **Validation:** R56-R58, R64. The popup host does not change.
 
-### Step 12: The cell CLI `finder`
+### Step 12: The cell CLI `finder` [REMOVED 2026-12-03]
+ARCHITECT: *"no cli, no error with tmux, it's only one liner conf."* `eve/cli/` does not exist. This step is not run.
 **Scope:** new project `eve/cli/`: `project-info.md`, `cast/spell.md`, `Source/Main.cpp`, `Source/FinderProcessor.h`, `.cpp`.
 **Action:**
 1. `project-info.md`, in the form of tit's (A32):
@@ -345,7 +346,7 @@ CONDUCTOR validates each step before the next one, against MANIFESTO.md (BLESSED
 **Validation:** V5 *"tmux cell CLI"*. One source of the components (V1). Cells through `StyleTerminal` with `fontSize: 1em` (R69, `isCellGrid`).
 
 ### Step 13: Hand over
-1. ARCHITECT builds EVE (`cast cast/spell.md --debug`) and the CLI (`cast cast/spell.md --debug` in `eve/cli/`), and tests.
+1. ARCHITECT builds EVE (`cast cast/spell.md --debug`) and tests.
 2. After the runtime report: @Auditor once, then the @Pathfinder doxygen pass (R75).
 
 ## Acceptance (ARCHITECT tests)
@@ -356,7 +357,7 @@ CONDUCTOR validates each step before the next one, against MANIFESTO.md (BLESSED
 4. A Markdown file in the preview does not stop the typing in the search bar.
 5. `eve finder` in EVE prints the selected path. `eve finder expect=ctrl+v` prints `ctrl+v` and the path when ctrl+v accepts. Escape exits with 130.
 6. `eve finder source="git ls-files"` lists the command output in fuzzy mode.
-7. In tmux, `eve finder` runs the cell CLI. `vim $(eve finder)` opens the selection.
+7. In tmux, `eve finder` reaches EVE through the passthrough. `vim $(eve finder)` opens the selection.
 8. tit opens its window as before. `tit --help | cat` prints the help.
 
 ## BLESSED Alignment

@@ -67,7 +67,8 @@ normal mode. In terminal mode every other key goes to the shell.
 | open file        | string | shift+return            | finder             | cd to the folder, or open the     |
 |                  |        |                         |                    | file.                             |
 +------------------+--------+-------------------------+--------------------+-----------------------------------+
-| cancel           | string | escape                  | fuzzy              | Leave the search bar.             |
+| cancel           | string | escape                  | fuzzy              | Leave the search bar; in the      |
+|                  |        |                         |                    | opening mode, close the finder.   |
 +------------------+--------+-------------------------+--------------------+-----------------------------------+
 | toggle           | string | tab                     | finder fuzzy       | Mark the row, then move down.     |
 +------------------+--------+-------------------------+--------------------+-----------------------------------+

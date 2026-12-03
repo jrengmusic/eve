@@ -65,7 +65,7 @@ function eve {
                 if ((@($Argument, $Options) + $args) -match '^expect=') { [Console]::Out.WriteLine([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[2]))) }
                 [Console]::Out.Write([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[3])))
                 $global:LASTEXITCODE = [int]$Matches[1]
-            }
+            } else { [Console]::Error.WriteLine("eve: finder reply has no status"); $global:LASTEXITCODE = 1 }
         }
         default { [Console]::Error.WriteLine("eve: unknown command '$Subcommand'; use command, preview or finder"); $global:LASTEXITCODE = 1 }
     }

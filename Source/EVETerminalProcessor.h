@@ -96,15 +96,13 @@ public:
     void flush();
 
     /**
-     * @brief Delivers each complete command name in the command FIFO to a callback.
+     * @brief Delivers each command name in the command lane to a callback.
      *
-     * The command event writes the command names to the FIFO. Each name ends with a zero byte.
-     * The ring can split a name between two pending blocks.
-     * The call joins the parts of a split name.
-     * The call skips an empty name.
-     * The call runs @p callback once for each complete name.
+     * addToLane() publishes each name and its zero byte with one flush of the lane.
+     * The call reads each name up to its zero byte, and asserts that the zero byte is in the same pending block.
+     * The call runs @p callback once for each name.
      *
-     * @param callback  Receives the name of each complete command.
+     * @param callback  Receives the name of each command.
      */
     void applyCommands (const std::function<void (const juce::Identifier&)>& callback);
 
@@ -143,8 +141,8 @@ public:
 
     /**
      * @brief Returns the paths quoted for the shell in the `shell` row of `state`, joined by one space.
-     * @param paths  The absolute paths.
-     * @return       UTF-8 text, for the paste of a file drop.
+     * @param paths  The paths: absolute for a file drop, relative to the finder root for a fuzzy paste.
+     * @return       UTF-8 text, for a paste at the caret.
      */
     std::string getQuotedPaths (const juce::StringArray& paths) const;
 
@@ -269,6 +267,8 @@ private:
     void addInput (const char* bytes, int size);
 
     static void applyToLane (jam::ByteFIFO& lane, const std::function<void (std::string_view)>& callback);
+
+    void addToLane (jam::ByteFIFO& lane, const juce::Identifier& countId, const char* data, int size);
 
     /**
      * @brief Moves the bytes of `pendingInput` that fit into the input lane, then asks the device for a process.

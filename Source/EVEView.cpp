@@ -141,6 +141,7 @@ EVEView::EVEView (jam::AudioModel& newModel,
     , messageOverlay (newModel.getOrCreateComponentState (jam::Format::toTag (Id::message)), [this] { return theme->getMonoFont(); })
 {
     registerTerminalEvents();
+    registerFinderEvents();
     initialise (layout.getOrCreateSettings());
     addCommands();
     addChildComponent (messageOverlay);
@@ -273,8 +274,8 @@ void EVEView::valueTreePropertyChanged (juce::ValueTree& tree, const juce::Ident
     if (tree.hasType (jam::Format::toType (Id::terminal)) and terminalEvents.contains (property))
         terminalEvents.get (property, tree);
 
-    if (tree.hasType (jam::Format::toType (Id::finder)) and property == Id::status and tree.hasProperty (Id::status))
-        invokeSink (tree);
+    if (tree.hasType (jam::Format::toType (Id::finder)) and finderEvents.contains (property))
+        finderEvents.get (property, tree);
 
     if (tree.hasType (jam::Format::toType (Id::gridStarts)) and property == Id::activeGridStart)
     {
@@ -301,7 +302,7 @@ void EVEView::registerTerminalEvents()
 
     terminalEvents.add (Id::numFinderRequests, [this] (const juce::Identifier&, const juce::ValueTree&)
     {
-        getTerminalProcessor().applyFinderRequests ([this] (std::string_view request) { setFinderRequest (request); });
+        getTerminalProcessor().applyFinderRequests ([this] (std::string_view request) { setFinderRequest (request, {}); });
     });
 
     for (const auto& id : { Id::numGridEvents, Id::firstLine })
@@ -379,20 +380,28 @@ void EVEView::registerTerminalEvents()
         }
         else
         {
-            auto finderState { getTerminalProcessor().getModel().getOrCreateChildWithName (jam::Format::toType (Id::finder), nullptr) };
-            for (const auto& id : { Id::mode, Id::defaultMode, Id::query, Id::path, Id::directory, Id::source, Id::expect, Id::multi, Id::history, Id::sink, Id::scheme, Id::walker, Id::walkerSkip, Id::key, Id::selection, Id::selectedLines, Id::status })
-                finderState.removeProperty (id, nullptr);
             applyToTextEditors ([] (jam::TextEditor& editor) { editor.grabKeyboardFocus(); });
         }
     });
 
-    sinks.add (Id::open, [this] (const juce::Identifier&, const juce::ValueTree& finder)
+    sinks.add (std::string_view { Id::open.getCharPointer().getAddress() }, [this] (const std::string_view&, const juce::ValueTree& finder)
     {
-        const auto file { finderIndex.getFile (jam::DirectoryDocument::rootLine).getChildFile (jam::Strings::fromLines (finder.getProperty (Id::selection).toString()).at (0)) };
+        if (static_cast<int> (finder.getProperty (Id::mode)) == static_cast<int> (map::EditorMode::fuzzy))
+        {
+            auto paths (juce::StringArray::fromLines (finder.getProperty (Id::selection).toString()));
+            paths.removeEmptyStrings();
 
-        getTerminalState().setProperty (Id::url, juce::URL { file }.toString (false), nullptr);
-        getTerminalState().setProperty (Id::finderDirectory, juce::String {}, nullptr);
-        openFile();
+            if (isInterestedInFileDrag (paths))
+                filesDropped (paths, 0, 0);
+        }
+        else
+        {
+            const auto file { finderIndex.getFile (jam::DirectoryDocument::rootLine).getChildFile (jam::Strings::fromLines (finder.getProperty (Id::selection).toString()).at (0)) };
+
+            getTerminalState().setProperty (Id::url, juce::URL { file }.toString (false), nullptr);
+            getTerminalState().setProperty (Id::finderDirectory, juce::String {}, nullptr);
+            openFile();
+        }
     });
 
 #if JAM_USING_PROFILER
@@ -409,6 +418,20 @@ void EVEView::registerTerminalEvents()
         }
     });
 #endif
+}
+
+void EVEView::registerFinderEvents()
+{
+    finderEvents.add (Id::status, [] (const juce::Identifier&, const juce::ValueTree& finder)
+    {
+        if (finder.hasProperty (Id::status) and static_cast<int> (finder.getProperty (Id::status)) != jam::FinderComponent::runningStatus)
+            jam::dismissAllActiveMenus();
+    });
+
+    finderEvents.add (Id::numFinderSnapshots, [this] (const juce::Identifier&, const juce::ValueTree&)
+    {
+        setFinderMenu();
+    });
 }
 
 void EVEView::initialiseTheme (const juce::ValueTree& settings)
@@ -563,7 +586,7 @@ void EVEView::registerCallbacks()
                              {
                                  auto& editor { static_cast<EVEView&> (c) };
 
-                                 editor.setZoom (static_cast<float> (editor.getTerminalState().getProperty (Id::zoom)) + static_cast<float> (editor.styleManager->getConfig (jam::StyleManager::getDisplaySheet()).getChildWithName (jam::Format::toType (Id::zoomStep)).getProperty (Id::value)));
+                                 editor.setZoom (static_cast<float> (editor.getTerminalState().getProperty (Id::zoom)) + static_cast<float> (editor.styleManager->getDisplayStyle (Id::zoomStep, {})));
                              });
 
     registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::zoomOut),
@@ -571,7 +594,7 @@ void EVEView::registerCallbacks()
                              {
                                  auto& editor { static_cast<EVEView&> (c) };
 
-                                 editor.setZoom (static_cast<float> (editor.getTerminalState().getProperty (Id::zoom)) - static_cast<float> (editor.styleManager->getConfig (jam::StyleManager::getDisplaySheet()).getChildWithName (jam::Format::toType (Id::zoomStep)).getProperty (Id::value)));
+                                 editor.setZoom (static_cast<float> (editor.getTerminalState().getProperty (Id::zoom)) - static_cast<float> (editor.styleManager->getDisplayStyle (Id::zoomStep, {})));
                              });
 
     registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::zoomReset),
@@ -622,8 +645,7 @@ void EVEView::registerCallbacks()
     registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::finder),
                              [] (const juce::String&, juce::Component& c)
                              {
-                                 static constexpr std::string_view openRequest { "sink=open" };
-                                 static_cast<EVEView&> (c).setFinderRequest (openRequest);
+                                 static_cast<EVEView&> (c).setFinderRequest ({}, Id::open.toString());
                              });
 }
 
@@ -884,23 +906,38 @@ void EVEView::addMarkdown (const juce::File& file, bool shouldGrabFocus)
 
 void EVEView::addFinder (const juce::File& directory)
 {
-    auto& previewStyle { *ephemeralStyles.add (jam::ViewManager::getStyle (jam::Registry::getInstance(), Id::markdown.toString(), model.getAppearance())) };
-    auto* finder { static_cast<jam::FinderComponent*> (jam::ViewManager::addComponent (ephemerals,
-                                                                                       ephemeralStyles,
-                                                                                       jam::Registry::getInstance(),
-                                                                                       std::make_unique<jam::FinderComponent> (getTerminalProcessor().getModel(), finderIndex, previewStyle),
-                                                                                       Id::finder.toString(),
-                                                                                       juce::String {},
-                                                                                       Id::textEditor.toString(),
-                                                                                       juce::String {},
-                                                                                       juce::String {},
-                                                                                       model.getAppearance(),
-                                                                                       jam::Format::toTag (Id::finder))) };
-
     auto finderState { getTerminalProcessor().getModel().getOrCreateChildWithName (jam::Format::toType (Id::finder), nullptr) };
     finderState.setProperty (Id::directory, directory.getFullPathName(), nullptr);
 
-    showMenu (*finder, directory);
+    auto& previewStyle { *ephemeralStyles.add (jam::ViewManager::getStyle (jam::Registry::getInstance(), Id::markdown.toString(), model.getAppearance())) };
+    jam::ViewManager::addComponent (ephemerals,
+                                    ephemeralStyles,
+                                    jam::Registry::getInstance(),
+                                    std::make_unique<jam::FinderComponent> (getTerminalProcessor().getModel(), finderIndex, previewStyle),
+                                    Id::finder.toString(),
+                                    juce::String {},
+                                    Id::textEditor.toString(),
+                                    juce::String {},
+                                    juce::String {},
+                                    model.getAppearance(),
+                                    jam::Format::toTag (Id::finder));
+
+    setFinderMenu();
+}
+
+void EVEView::setFinderMenu()
+{
+    const auto finderState { getTerminalProcessor().getModel().getOrCreateChildWithName (jam::Format::toType (Id::finder), nullptr) };
+    const juce::File directory { finderState.getProperty (Id::directory).toString() };
+
+    if (finderIndex.findLine (directory) != jam::ListDocument::absentLine)
+    {
+        for (const auto& ephemeral : ephemerals)
+        {
+            if (auto* finder { dynamic_cast<jam::FinderComponent*> (ephemeral.get()) }; finder != nullptr and not finder->isShowing())
+                showMenu (*finder, directory);
+        }
+    }
 }
 
 void EVEView::showMenu (juce::Component& finder, const juce::File& directory)
@@ -923,64 +960,76 @@ void EVEView::showMenu (juce::Component& finder, const juce::File& directory)
                                    juce::PopupMenu::Options().withTargetComponent (this)
                                                              .withTargetScreenArea (target)
                                                              .withPreferredPopupDirection (juce::PopupMenu::Options::PopupDirection::downwards),
-                                   juce::ModalCallbackFunction::forComponent (+[] (int, juce::Component*, EVEView* view)
+                                   juce::ModalCallbackFunction::forComponent (+[] (int, EVEView* view)
                                    {
                                        auto finderState { view->getTerminalProcessor().getModel().getOrCreateChildWithName (jam::Format::toType (Id::finder), nullptr) };
 
-                                       if (not finderState.hasProperty (Id::status))
+                                       if (static_cast<int> (finderState.getProperty (Id::status)) == jam::FinderComponent::runningStatus)
                                            finderState.setProperty (Id::status, jam::FinderComponent::interruptStatus, nullptr);
-                                   }, &finder, this),
+
+                                       view->invokeSink (finderState);
+                                   }, this),
                                    false);
     finder.grabKeyboardFocus();
 }
 
-void EVEView::setFinderRequest (std::string_view arguments)
+void EVEView::setFinderRequest (std::string_view arguments, const juce::String& sink)
 {
     auto terminal { getTerminalState() };
     auto finder { getTerminalProcessor().getModel().getOrCreateChildWithName (jam::Format::toType (Id::finder), nullptr) };
 
     terminal.setProperty (Id::finderDirectory, juce::String {}, nullptr);
 
-    for (const auto& [requestKey, row] : jam::FinderComponent::getRequestRows())
+    for (const auto& [ordinal, id] : finderRequest->get())
     {
-        if (const auto value { jam::TerminalProcessor::getArgumentValue (arguments, requestKey) }; not value.empty())
-            jam::TerminalProcessor::applyToDecodedText (value, [&finder, &rowId = row] (std::string_view decoded) { finder.setProperty (rowId, jam::Strings::fromView (decoded), nullptr); });
+        if (const auto value { jam::TerminalProcessor::getArgumentValue (arguments, std::string_view { id.getCharPointer().getAddress() }) }; not value.empty())
+            jam::TerminalProcessor::applyToDecodedText (value, [&finder, &id = id] (std::string_view decoded) { finder.setProperty (id, jam::Strings::fromView (decoded), nullptr); });
+        else
+            finder.removeProperty (id, nullptr);
     }
 
-    terminal.setProperty (Id::finderDirectory,
-                          finder.hasProperty (Id::directory) ? finder.getProperty (Id::directory).toString()
-                                                             : juce::URL { terminal.getProperty (Id::cwd).toString() }.getLocalFile().getFullPathName(),
-                          nullptr);
+    finder.setProperty (Id::sink, sink, nullptr);
+
+    const auto requestedDirectory { finder.getProperty (finderRequest->get (static_cast<int> (map::FinderRequest::directory))).toString() };
+
+    terminal.setProperty (Id::finderDirectory, requestedDirectory.isNotEmpty() ? requestedDirectory : juce::URL { terminal.getProperty (Id::cwd).toString() }.getLocalFile().getFullPathName(), nullptr);
 }
 
 void EVEView::invokeSink (const juce::ValueTree& finder)
 {
     const auto sink { finder.getProperty (Id::sink).toString() };
+
+    jassert (sink.isEmpty() or sinks.contains (jam::Strings::getView (sink)));
+
     const auto status { static_cast<int> (finder.getProperty (Id::status)) };
+    const auto history { finder.getProperty (Id::history).toString() };
+
+    if (status == jam::FinderComponent::okStatus and history.isNotEmpty())
+    {
+        const auto isAppended { finderIndex.getHistoryFile (history).appendText (jam::Format::appendNewline (finder.getProperty (Id::query).toString(), {}), false, false, nullptr) };
+        jassert (isAppended);
+    }
 
     if (sink.isEmpty())
         getTerminalProcessor().setFinderReport (status, finder.getProperty (Id::key).toString(), finder.getProperty (Id::selection).toString());
-    else if (status == jam::FinderComponent::okStatus and sinks.contains (juce::Identifier { sink }))
-        sinks.get (juce::Identifier { sink }, finder);
+    else if (status == jam::FinderComponent::okStatus and sinks.contains (jam::Strings::getView (sink)))
+        sinks.get (jam::Strings::getView (sink), finder);
 
     getTerminalState().setProperty (Id::finderDirectory, juce::String {}, nullptr);
 }
 
 int EVEView::getFinderHeight (const juce::File& directory, const jam::StyleCustom& style, int availableHeight) const
 {
-    static constexpr float numPaneRows { 2.0f };
-    static constexpr int searchRows { 1 };
     static constexpr int parentFolderRows { 1 };
 
-    const auto cappedRows { styleManager->getConfig (jam::StyleManager::getDisplaySheet()).getChildWithName (jam::Format::toType (Id::finderRows)).getProperty (Id::value).toString().getIntValue() };
-    const auto cellHeight { style.getMonoMetrics().cellHeight };
-    const auto border { style.getPaneBorderSize() };
+    const auto cappedRows { static_cast<int> (styleManager->getDisplayStyle (Id::finderRows, {})) };
+    const auto folderLine { finderIndex.findLine (directory) };
     int rows { cappedRows };
 
-    if (finderIndex.hasFolder (directory))
+    if (folderLine != jam::ListDocument::absentLine)
     {
         int childRows { parentFolderRows };
-        finderIndex.getDocument().applyToChildren (finderIndex.findLine (directory), [&childRows] (int) { ++childRows; });
+        finderIndex.getDocuments().applyToChildren (folderLine, [&childRows] (int) { ++childRows; });
         rows = cappedRows > 0 ? juce::jmin (cappedRows, childRows) : childRows;
     }
     else if (cappedRows <= 0)
@@ -988,7 +1037,7 @@ int EVEView::getFinderHeight (const juce::File& directory, const jam::StyleCusto
         return availableHeight;
     }
 
-    const auto contentHeight { numPaneRows * (border.getTop() + border.getBottom()) + static_cast<float> (rows + searchRows) * cellHeight };
+    const auto contentHeight { style.getSearchPaneHeight() + style.getPaneBorderSize().getTopAndBottom() + static_cast<float> (rows) * style.getMonoMetrics().cellHeight };
 
     return juce::jmin (juce::roundToInt (contentHeight), availableHeight);
 }

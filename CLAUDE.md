@@ -18,7 +18,7 @@
 
 ## Current State
 
-**Last Sprint:** see the top entry of `carol/SPRINT-LOG.md`. Plans and status: `PLAN-finder-0-tracker.md` (index, canon rulings, carried checks), `PLAN-finder-2-preview.md`, `PLAN-fuzzy-finder.md` and `PLAN-Grand-Scheme.md`.
+**Last Sprint:** see the top entry of `carol/SPRINT-LOG.md`. Plans and status: `PLAN-finder-0-tracker.md` (index, canon rulings, carried checks), `PLAN-finder-2-preview.md`, `PLAN-finder-3-anywhere.md`, `PLAN-finder-model.md`, `PLAN-index-lane.md` and `PLAN-Grand-Scheme.md`.
 
 **Active ODE:** None.
 
@@ -31,17 +31,17 @@
 ## Layer Order & Key Source Dirs
 
 1. **JUCE 8.0.17 + patches.** Twenty patches, applied in order at configure time to a cached copy (`CMakeLists.txt:143-164`). Source: `../../JUCE`.
-2. **JAM modules.** Twenty-one modules added with `juce_add_module` (`CMakeLists.txt`, MODULES section, from the `@user-module` rows of `project-info.md`): core, audio_devices, debug, data_structures, dsp, gui, graphics, animation, freetype, vulkan, style, markdown, document, web, plugin_bootstrap, pdf, mermaid_diagram, markdown_graphics, terminal, fuzzy, profiler. Source: `../jam/`.
+2. **JAM modules.** Twenty-three modules added with `juce_add_module` (`CMakeLists.txt`, MODULES section, from the `@user-module` rows of `project-info.md`): core, audio_devices, debug, data_structures, dsp, gui, graphics, animation, freetype, vulkan, style, markdown, document, web, plugin_bootstrap, pdf, mermaid_diagram, markdown_graphics, terminal, fuzzy, profiler, subprocess, finder. Source: `../jam/`.
 3. **EVE application.**
 
 | Path | Role |
 |------|------|
 | `Source/EVEProcessor.h/.cpp` | Plugin entry, state serialisation (one APVTS tree with the terminal Model child), MASTER BYPASS parameter, `prepareToPlay` / `releaseResources` told to the terminal chain, `processBlock` audio only, `prepare()` → `prepareToPlay` |
 | `Source/EVETerminalProcessor.h/.cpp` | Terminal chain on its own clock (`jam::VirtualDevice`, the chain is its `juce::AudioIODeviceCallback`): TTY (`$SHELL`), input lane, decoder (`jam::TerminalProcessor`), row ring (`jam::TerminalBuffer`), record (`jam::TerminalSwap`), and the terminal state machine (`jam::Model`, the Model lane) |
-| `Source/EVEView.h/.cpp` | Plugin editor: theme, component registry and view construction. `registerButtons` registers the buttons, `registerViewComponents` registers the TextEditor with its event binding (`bindToEvents`) and `FinderComponent`, `registerCallbacks` registers the UI scale, open file, markdown, dismiss, zoom in, zoom out, zoom reset, message, history capacity, open, list down, list up and finder callbacks, and `registerTerminalEvents` dispatches the Model row changes. EVEView owns the ephemeral components and their styles (`ephemerals`, `ephemeralStyles`) |
-| `Source/FinderComponent.h/.cpp` | FuzzyFinder: `jam::SearchBar`, two `jam::FileTreeComponent`s and the `jam::PreviewComponent` host, in a `jam::PopupMenu` at the prompt row. One walk of the cwd feeds the fzf search and the Finder browse |
+| `Source/EVEView.h/.cpp` | Plugin editor: theme, component registry and view construction. `registerButtons` registers the buttons, `registerViewComponents` registers the TextEditor with its event binding (`bindToEvents`), `addFinder` builds the `jam::FinderComponent` in a `juce::PopupMenu` at the prompt row, `registerCallbacks` registers the UI scale, open file, markdown, dismiss, zoom in, zoom out, zoom reset, message, history capacity, open, list down, list up and finder callbacks, and `registerTerminalEvents` dispatches the Model row changes. EVEView owns the ephemeral components and their styles (`ephemerals`, `ephemeralStyles`) |
+| `../jam/jam_finder/finder/` | Finder (JAM module): `FinderComponent`, a `jam::MatrixComponent` of `SearchPane`, `ListPane` (`DirectoryListComponent`) and `PreviewPane`; `FinderIndex`, the directory index and its jobs. One walk of the directory feeds the fuzzy search and the Finder browse |
 | `Source/generated/` | CAST output: `Identifiers.*`, `Files.*` (build-time, do not edit) |
-| `Source/layout/` | Layout and style documents: `default-eve.md`, `component.md`, `parameters.md` (`## parameter`: the automatable host parameters; `## model`: the rows of the terminal state machine), `style.css`, `SettingsLayout.html`. `default-eve.md` gives `display.md`. The one `style.css` gives `theme.md`, with these blocks: `:root` (`:1-59`, the palette), `.appearance` (`:60`) and `.appearance.DARK` (`:533`, the colour ids and font ids), `.metrics` (`:883`), `@font-face` rules (`:1351`, give `## fonts`), and `.markdown` (`:2091`) and `.markdown.DARK` (`:2096`, the overrides of the markdown TextEditor) |
+| `Source/layout/` | Layout and style documents: `default-eve.md`, `component.md`, `parameters.md` (`## parameter`: the automatable host parameters; `## model`: the rows of the terminal state machine), `style.css`, `SettingsLayout.html`. `default-eve.md` gives `display.md`. The one `style.css` gives `theme.md`, with these blocks: `:root` (`:1-59`, the palette), `.appearance` (`:60`) and `.appearance.DARK` (`:538`, the colour ids and font ids), `.metrics` (`:888`), `@font-face` rules (`:1367`, give `## fonts`), and `.markdown` (`:2107`) and `.markdown.DARK` (`:2112`, the overrides of the markdown TextEditor) |
 | `Source/buttons/`, `Source/icons/` | Button SVGs, app icon |
 
 ---

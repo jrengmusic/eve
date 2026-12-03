@@ -36,6 +36,75 @@
 
 ## SPRINT HISTORY
 
+## Sprint: Instant preview — one layout path, one block per step, preview content over metadata, Finder faults [1] [2] [4], audit of Finder Anywhere ✅
+
+**Date:** 2026-12-03
+**Duration:** one session. The start time is not recorded.
+**Scope (ARCHITECT):** *"TextEditor now serves as the SSOT of Text rendering widget. setReadOnly (true), becomes preview widget FOR MARKDOWN, StyleMarkdown"*; *"IF you can ensure, the rendering ALWAYS INSTANT, never block message thread. which currently is not"*; *"text is text, layout is layout, everything IS IDENTICAL, SSOT. the only difference is: LookAndFeel."*; the runtime reports [1], [2], [4]; the runtime fixes *"cd to end - ctrl+f crash"*, *"scrollbar gutter full pane"*, *"metadata bounds get gutter, wrong"*, *"metadata should be StyleTerminal, but with iconId, each data has its own symbol"*; then `/audit` of the last sprint (Finder Anywhere) and this session's work, the doxygen pass, `/log`.
+
+### Agents Participated
+- CONDUCTOR — the plan `PLAN-instant-preview.md`, the briefs, the read of each Engineer change, the root-doc sync, the hand-written doxygen of the large headers, this log.
+- Engineer — Steps 1 to 8 and R1 to R3, then audit tranches 2, 3 and 4, then `rm` of `PLAN-preview-layout.md`, `PLAN-fuzzy-finder.md` and `PLAN-instant-preview.md`.
+- Auditor — one sweep over both scopes. Each finding was read against its clause. Rejected with a read: B-F3, B-F13, A1-F1, C-F1, C-F2 (ARCHITECT ruling), and one part of C-F5. C-F4 closed by the sink ruling. All others resolved in code or docs.
+- Housekeeper (`caroline --mcp`) — doxygen of `jam_ThreadPoolJobs.h` (17 edits), `jam_ListPane.h` (8), `jam_PreviewPane.h` (8), `jam_FilePreviewComponent.h` (4). CONDUCTOR read each block against the code and rewrote the false ones.
+- Instrumentalist (`caroline --mcp`) — Debug builds (no errors, no warnings) and the scout profiles of Step 9.
+
+### Files Modified
+jam:
+- `jam_gui/widgets/jam_TextBlock.{h,cpp}` — `viewWidth`: the width of the last layout. The `TextBlock (std::unique_ptr<Document>)` constructor builds the index only.
+- `jam_gui/widgets/jam_TextEditor.{h,cpp}` — one layout path. `setDocuments` replaces the content with no layout. `setNextBlock` lays out one block per step, from the view outward, for each cause (new block, resize, style change). `setLiveBlock` and `setBlocks` are deleted. `isImageVisible` and `removeHiddenImageBoxes`: a read-only editor keeps image boxes only for visible lines; the image of a visible box comes from `StyleCustom::getLineImage` (`jam_TextEditor.cpp:2571`). `getTerminalBounds` trims the scrollbar strip only when the bar shows or the editor is editable (R2).
+- `jam_markdown/document/jam_MarkdownDocument.{h,cpp}`, `jam_MarkdownBlockParser.cpp` — `getDocuments (text, origin, linesPerDocument)`: slices cut at a root block start, with the reference definitions of the whole text. `isHeading`; `getSliceStarts` under `#if JUCE_MODULE_AVAILABLE_jam_style`.
+- `jam_style/jam_StyleCustom.{h,cpp}`, `jam_markdown_graphics/style/jam_StyleMarkdown.{h,cpp}` — `getLineImage (line, box, scale)` (`jam_StyleCustom.h:121`): `StyleMarkdown` draws the diagram only for a visible box. `getOrCreateDiagramBox` writes the box and its `Id::imageHash` only (`jam_StyleMarkdown.cpp:279-294`). `getPixelBounds (cellBounds, scale)`.
+- `jam_markdown_graphics/component/jam_FilePreviewComponent.{h,cpp}` — complete at construction: content on top, metadata (StyleTerminal, one icon per row) under it. `setFile` and the markdown fence are deleted.
+- `jam_finder/finder/jam_PreviewPane.{h,cpp}` — `ParseJob` builds documents and file properties off the message thread; `handleAsyncUpdate` builds the complete component.
+- `jam_finder/finder/jam_FinderIndex.{h,cpp}` — `getFile (documents, line)`; `HistoryJob`, `setHistory`, `readHistory` (history file read off the message thread).
+- `jam_finder/finder/jam_DirectoryListComponent.{h,cpp}` — the rows read the snapshot of the result set (`getDocuments`); paint test with `std::any_of`.
+- `jam_finder/finder/jam_FinderComponent.{h,cpp}`, `jam_ListPane.{h,cpp}` — the selection echo is deleted ([2]); history through the index; the vblank runs `setResults` and `setHistoryLines`.
+- `jam_fuzzy/finder/jam_BonusMatrix.{h,cpp}` — `ResultSet` holds the snapshot that the search read.
+- `jam_core/document/jam_DirectoryDocument.cpp:7` — the root is named `Id::directory` (R1).
+- `jam_core/concurrency/jam_ThreadPoolJobs.h`, `jam_style/style_manager/jam_StyleManager.{h,cpp}` (`getDisplayStyle`), `jam_terminal/buffers/jam_TerminalEncoder.{h,cpp}` (`writeOscStart` public, 4 users), `jam_tui/app/jam_TerminalApp.cpp`, `cast/style.md` (four `IconId` rows), `cast/finder.md` (`sink` row deleted).
+- Doxygen: the headers above, written by hand or by the Housekeeper and checked against the code.
+
+eve:
+- `Source/EVEView.{h,cpp}` — the sink runs from the modal callback after the popup ends ([4]); fuzzy Enter pastes the quoted paths at the caret ([1]); `setFinderRequest (arguments, sink)`: a protocol request has no sink, ctrl+f has `open`; `finderEvents` and `registerFinderEvents`; `getDisplayStyle` for the zoom step and the finder rows.
+- `Source/EVETerminalProcessor.{h,cpp}` — `addToLane` asserts an unknown lane; Windows `getConsoleHandle`.
+- `Source/shell/eve` — a subshell, `stty -echo -icanon`, `exit "$status"`.
+- `Source/layout/default-eve.md`, `SPEC.md` (D6 to D9, the `finder` reply), `README.md`, `CLAUDE.md`, `PLAN-finder-0-tracker.md`, `PLAN-finder-3-anywhere.md`, `PLAN-finder-model.md`, this log (four `[CORRECTED 2026-12-03]` lines) — synced with the code.
+- Deleted: `PLAN-preview-layout.md`, `PLAN-fuzzy-finder.md`, `PLAN-instant-preview.md`.
+
+### Alignment Check
+- [x] BLESSED principles followed — one entry path and one layout path; each block laid out whole; the parse builds complete documents and the editor does not reshape them.
+- [x] NAMES.md adhered — `setDocuments` joins `FinderIndex::setDocuments`; `getDocuments` joins `getDocument`; `viewWidth` is the parameter name of `setBlock`.
+- [x] MANIFESTO.md principles applied — `ResultSet` holds its snapshot, so the rows never read a newer snapshot than the results.
+- [ ] The doxygen hygiene command `ninja doxygen` has no target in jam or EVE. The XML is not regenerated (`<leader>bd`).
+- [ ] The doxygen comment edits are not compiled. The last build ran before them.
+
+### Problems Solved
+- **[4] crash on open markdown.** The sink ran inside the Finder's own call stack and cleared the ephemerals that held it. The sink now runs from the modal callback, after `ModalComponentManager` ends the popup.
+- **[2] tree stuck at row 1.** The `Id::path` attachment selected the list row again; the parent row is not a line, so it fell to row 1. The echo is deleted.
+- **[1] fuzzy Enter.** It pastes the shell-quoted paths at the caret, as a file drop does (fzf parity).
+- **Blocking layout.** Every cause now lays out one block of at most `TerminalSwap::linesPerBlock` lines per step. Profiles (scratchpad `profile-xml.md`, `profile-markdown.md`): `editor block layout` 102 calls, median total 387.7 ms for `jam/docs/xml/index.xml`; 12 calls, 99.6 ms for `test/markdown.md`.
+- **R1 assert after `cd`.** `DirectoryDocument` left its root id null; the swap reader built an empty `juce::Identifier`. The root is now named.
+- **R2, R3.** The scrollbar strip and the metadata style, as above.
+- **Audit.** eve/cli text corrected per ARCHITECT: *"no cli, no error with tmux, it's only one liner conf."* Sink ruling: every protocol request gets one reply; `sink=open` is internal to ctrl+f.
+- **Mistakes owned.** My brief was wrong about `setFolder` order (D1; the Engineer was right). The first Housekeeper stall was not the hygiene step (`caroline/Source/Processor.cpp:284-292`).
+
+### State for Continuation
+- Engineer protocol slips: several applies without a dry run (tranches 1, 2, 3); one apply and dry run in parallel (tranche 4). Each change was read and accepted against its brief.
+- Caroline limits: the `doxygen` preset has `contextLength 8192` (`~/.config/caroline/settings.md:26`). A header over about 10 KB ends its slice with no `endTurn`, and the job writes no report (`caroline/Source/Processor.cpp:377-396`). One run passed the 1800 s MCP idle timeout. The template's `ninja doxygen` hygiene fails in jam and EVE.
+- The handoff entry below (Finder Anywhere, `Remaining` 1 to 3) is not re-read in this session. Read its items against the code before any action.
+- `EVEView.cpp:843-849`: the EVE markdown reader still parses on the message thread.
+- Build Debug and run: ctrl+f open markdown, fuzzy Enter, `../` at row 0, `cd` then ctrl+f, a large markdown and a large code preview.
+- Nothing from this sprint is committed.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- `DEBT-20261105T000000` — Windows runtime test of the image preview (unchanged).
+
+---
+
 ## Handoff to CONDUCTOR: Finder Anywhere — second runtime report open
 
 **From:** CONDUCTOR
@@ -50,10 +119,10 @@
 5. `jam/jam_gui/widgets/jam_SearchBar.{h,cpp}` — the search bar: a `jam::TextEditor` in prompt mode with no size or padding of its own.
 
 ### Context
-The finder becomes an fzf-isomorphic component in the jam module `jam_finder`. Three hosts use one source: the EVE popup, the EVE terminal protocol operation `finder`, and the cell CLI `finder` in `eve/cli/`. The index is any list of lines; the default source is the walk of the cwd. The run is gated: no explicit `no gate`. After the code, CONDUCTOR waits for the runtime report of ARCHITECT. Then @Auditor runs once, then the @Pathfinder doxygen pass, then `/log` on instruction.
+The finder becomes an fzf-isomorphic component in the jam module `jam_finder`. Two hosts use one source: the EVE popup and the EVE terminal protocol operation `finder`. [CORRECTED 2026-12-03] The cell CLI `finder` in `eve/cli/` is removed. ARCHITECT: *"no cli, no error with tmux, it's only one liner conf."* The index is any list of lines; the default source is the walk of the cwd. The run is gated: no explicit `no gate`. After the code, CONDUCTOR waits for the runtime report of ARCHITECT. Then @Auditor runs once, then the @Pathfinder doxygen pass, then `/log` on instruction.
 
 ### Completed
-- Steps 1–12 of the plan are implemented. The files exist (Glob this session): `jam/jam_core/file/jam_RangedDirectoryIterator.{h,cpp}`, `file/native/jam_RangedDirectoryIterator_{posix,windows}.cpp`, `jam/jam_core/document/jam_ListDocument.{h,cpp}`, `jam/jam_finder/` (14 files), `eve/cli/` (`project-info.md`, `cast/spell.md`, `Source/Main.cpp`, `FinderProcessor.{h,cpp}`, `FinderView.{h,cpp}`, `style.css`).
+- Steps 1–11 of the plan are implemented. The files exist (Glob this session): `jam/jam_core/file/jam_RangedDirectoryIterator.{h,cpp}`, `file/native/jam_RangedDirectoryIterator_{posix,windows}.cpp`, `jam/jam_core/document/jam_ListDocument.{h,cpp}`, `jam/jam_finder/` (14 files). [CORRECTED 2026-12-03] `eve/cli/` does not exist; Step 12 is removed.
 - First runtime report, fault: rendering garbage (bold text, highlight bleed, broken results after typing) and the quit leak `juce::LeakedObjectDetector<jam::Array<char32_t, juce::DummyCriticalSection>>`. Cause: `DirectoryListComponent::refreshComponentForRow` ignored `existingComponentToUpdate`. JUCE requires the model to update it or delete it (`juce_ListBox.h:83-88`); `RowComponent::update` resets to the return value (`juce_ListBox.cpp:183`). Fix: the function takes the old component into a `std::unique_ptr` and returns a new `ItemComponent` (`jam_DirectoryListComponent.cpp:156-164`, saw tx 20261202T043227-0a5359). Not yet confirmed by a runtime test.
 - First runtime report, fault: slow index. Cause: one pool job for each folder; each finished job runs `jobs.contains` and `removeFirstMatchingValue` under one lock (`juce_ThreadPool.cpp:349-426`). Fix: each `WalkJob` walks its subtree from a local `std::deque`, and hands a folder to a new job only while `indexJobs.getNumJobs() < indexJobs.getNumThreads()` (`jam_FinderIndex.cpp:106-150`). `addWalk` owns the open-job count (`:275-279`); `setRoot` resets it (`:256`, `:261`). saw tx 20261202T043539-01a820. CONDUCTOR read every applied line against the brief. The speed is not measured.
 - Glass question ("why diverge? why not SSOT?"): answered with citations. The window path is `StyleTheme::prepareWindow` → `Window::setStyle` → `StyleWindow::apply` + `BackgroundBlur::enable` (`jam_StyleTheme.cpp:275-286`, `jam_Window.cpp:112-131`). The popup path is `preparePopupMenuWindow`: `setOpaque (false)`, then a `callAsync` with `StyleWindow::setMenu` + `BackgroundBlur::enable` (`jam_StyleTheme.cpp:251-273`). The code gives no rationale for two paths. No change made.
@@ -66,7 +135,7 @@ The finder becomes an fzf-isomorphic component in the jam module `jam_finder`. T
    - "search bar IS TOO FUCKING SMALL, TOO SHORT for ONE LINE. must have INNER PADDING". Design fault, read: `FinderComponent::resized` derives the search pane height from the pane border + `cellHeight` (`jam_FinderComponent.cpp:188-193`), and `SearchPane` stretches the bar over `getContentBounds()` (`jam_SearchPane.cpp:26`). `jam::SearchBar` owns no height and no padding (`jam_SearchBar.h:19-41`, `.cpp:5-18`). The pane has nothing to do with the bar height. The bar height is text height + its own padding, per ARCHITECT: "text 12, pading 4, SearchBar height 20."
 2. For each item: read the owner API (doxygen first), the call chain and the nearest sibling before any fix (conductor.md, Owner API before any fix). The ~2 min block after `cd` happens with the finder dismissed: trace what runs on the message thread on a `finderRoot` or cwd change (the `FinderIndex::handleAsyncUpdate` publish, the `Fuzzy::Finder` replacement, and `Fuzzy::Finder::Impl` in `jam_BonusMatrix.cpp`, which owns its own `juce::ThreadPool` and calls `removeAllJobs (true, 4000)` in its destructor). Use `whatdbg` (`pause`, `stackTrace` on the message thread) during the block for runtime evidence.
 3. Walk speed measurement: a `scout` manifest with a workload that ends by itself. None exists. Owner: CONDUCTOR writes the manifest; @Pathfinder runs it.
-4. ARCHITECT rebuilds and tests: `cast cast/spell.md --debug` in `eve/`, and `cast cast/spell.md --debug` in `eve/cli/`.
+4. ARCHITECT rebuilds and tests: `cast cast/spell.md --debug` in `eve/`.
 5. After a clean runtime report: @Auditor once, then the @Pathfinder doxygen pass, then `/log` on instruction.
 
 ### Key Decisions
@@ -93,7 +162,7 @@ The finder becomes an fzf-isomorphic component in the jam module `jam_finder`. T
 - `jam/jam_terminal/processor/jam_TerminalProcessor.{h,cpp}`, `jam/cast/terminal.md` — protocol operation `finder` (Step 9).
 - `eve/Source/EVETerminalProcessor.{h,cpp}`, `EVEView.{h,cpp}`, `layout/parameters.md`, `eve/cast/identifiers.md` (no `sink` row), `eve/project-info.md` — EVE host and request lane (Steps 9, 11). The EVE finder sources are deleted (moved to `jam_finder`).
 - `eve/Source/shell/eve`, `powershell_integration.ps1` — `eve finder` client (Step 10).
-- `eve/cli/` (new project) — cell CLI `finder` (Step 12).
+- [CORRECTED 2026-12-03] `eve/cli/` does not exist. Step 12 (cell CLI `finder`) is removed. ARCHITECT: *"no cli, no error with tmux, it's only one liner conf."*
 
 ### Open Questions
 None.
@@ -338,77 +407,6 @@ end (2):
 
 ### Debts Deferred
 - None
-
----
-
-## Sprint: Windows cygwin seq without choke — one swap file, closed swap risks, terminal workers told by the Model ✅
-
-**Date:** 2026-11-18 to 2026-11-19
-**Duration:** several sessions. The start and end times are not recorded.
-**Scope (ARCHITECT):** `DEBT-20261117T223541` (seq on the cygwin pty starts fast, then chokes into pages). Then *"fix this sprint. no open risk should be left before we wrap."* Then *"if Terminal<Processor> is analogous to DSP processor … it should not hold any atomic at all. it should not have getter. it should be TOLD by Model (parameter)"* and *"orchestrator TELL never ask, dumb workers downstream always being TOLD"*. Then *"can we eliminate the cost"* and *"proceed until /log no gate"*.
-
-### Plans executed (all at the project root)
-1. `PLAN-cygwin-relay.md` — the helper `eve-cygwinPTY` waits on the runtime `poll`, drains the msys2 pty master, and flushes once per drain.
-2. `PLAN-cygwin-bulk-read.md` — after one runtime read, the helper reads the rest of the pty pipe in one `ReadFile` through `_get_osfhandle`.
-3. `PLAN-cygwin-capacity.md` — each TTY backend states its system capacity. `prepare()` opens the TTY, then the device with that capacity. The helper rings take EVE's buffer size from the command line.
-4. `PLAN-swap-one-file.md` — the choke was a new swap segment file every ~2,350 lines; Defender held each first reopen for 4.0 ms on average. Now one memory-mapped file per `TerminalSwap` (`TerminalSwapFile`, `TerminalRecordRing`). The history drops the oldest line first. `heldLine` is a terminal Model row.
-5. `PLAN-swap-risks.md` — seq_cst parameter store; line and image hold order (D1); images on the record ring; bounded extents; the thread of `prepare`.
-6. `PLAN-terminal-workers-told.md` — Steps 1-15, with Step 5b and Step 9b added during execution.
-
-### Agents Participated
-- COUNSELOR — plans, scout manifests, the read of each Engineer change against its step, validation of the audit findings, the doxygen instructions and their check against the code, this log.
-- Engineer — the code of every plan step and every accepted audit fix.
-- Pathfinder — inventories, scout runs, whatdbg traces and probes, the doxygen passes.
-- Auditor — one sweep per plan after its last step (Opus for the told-workers plan, findings F1-F14).
-
-### Files Modified (told-workers plan; the earlier plans list theirs in their Scope lines)
-- `eve/Source/layout/parameters.md:77-90`, `jam/cast/terminal.md` — seven int64 Model rows: `firstLine`, `endLine`, `closedLine`, `lineIndex`, `firstImage`, `endImage`, `imageIndex`.
-- `jam/jam_terminal/document/jam_TerminalSwap.h/.cpp` — no atomic and no decision getter. Plain writer values. Boundaries are reported through `events`. Step 9b: `endLine` and `closedLine` are reported once per `writeFromTerminalBuffer` call (`.cpp:89-90`); `firstLine` only when it changes (`.cpp:36`, `:136`, `:219`).
-- `jam/jam_terminal/document/jam_TerminalImageRecord.h/.cpp` — the same for the image boundaries; D1 report order in `addEntries`; F2 hold pass-through.
-- `jam/jam_terminal/document/jam_TerminalRecordRing.h/.cpp` — `getNumRecords` and `getNumFreeRecords` return `juce::int64`.
-- `jam/jam_terminal/document/jam_TerminalHistory.h/.cpp` — the job readers take the row atomics as arguments.
-- `jam/jam_terminal/processor/jam_TerminalProcessor.h/.cpp` — `images` and `liveSlots` lanes come in as arguments; the decoder holds `screen` and tells the buffer through `setScreen`; `setTransitImage`; it tells `tty.setCursor` and `tty.setPen` at the end of `process`.
-- `jam/jam_terminal/buffers/jam_TerminalBuffer.h/.cpp` — `getScreen` removed.
-- `jam/jam_terminal/tty/jam_TerminalTTY.h` — `setCursor`, `setPen` added; `isOpen` removed from the base.
-- `jam/jam_terminal/tty/native/jam_TerminalTTY_windows.h/.cpp`, `jam_TerminalConsole_windows.h/.cpp` — the console is told cursor, winsize and pen; it holds them as calculation inputs; no `get…` callbacks.
-- `jam/jam_gui/widgets/jam_TextEditor.h/.cpp`, `jam_PreviewComponent.h/.cpp` — readers read the Model rows; `setImageBounds` stores the hold first (F1); `getRow` is `noexcept`.
-- `eve/Source/EVETerminalProcessor.h/.cpp` — owns the `images` and `liveSlots` lanes; `tty` exists only while its session is open; `ttyResize` tells the device context; `registerImageEvents` resolves each row once; `copyToClipboard` holds the image; `writePendingData` reads `getRawParameterValue<int64_t>`.
-- `eve/Source/EVEView.cpp` — `firstLine` row drives `applyGridEvents`.
-- `eve/Source/TerminalMemoryTTY.h/.cpp` — forwards `setCursor` and `setPen`; the destructor closes the session.
-- `eve/SPEC.md` — `[AMENDED 2026-11-19]` told-workers item.
-- `PLAN-swap-risks.md` — Names table (F5).
-- `~/.carol/NAMES.md:122`, `:124` — `set` covers data; `apply` runs an operation whose body is `set` operations. ARCHITECT: *"set is not only value, it's also data. NAMES.md is wrong."* and *"apply is operational … the body of `apply` are `set` operation"*.
-- `comparison.md:92-161` — Windows timings.
-
-### Alignment Check
-- [x] BLESSED principles followed — the workers hold no cross-thread atomic and no decision getter; each boundary is a Model row; each lane belongs to EVE.
-- [x] NAMES.md adhered — `setTransitImage` replaced `setImageStart` on the decoder, because `TerminalImageRecord::setImageStart` already holds that name (Rule 5).
-- [x] MANIFESTO.md principles applied.
-- [ ] The doxygen XML regeneration did not run.
-
-### Problems Solved
-- **Choke on Windows cygwin seq.** Root cause: a new segment file per ~2,350 lines and the Defender hold on each first reopen. One mapped file per swap removed it. ARCHITECT: *"stream prints on TextEditor is continuous without choking."*
-- **Measured result (scout, `benchmark/seq-1m-windows-cygwin-one-file-report.md`, 2026-11-19 08:10, 3 epochs).** Epoch median 5.4388647e9 ns (min 5.0568468e9, max 6.9327582e9), baseline 6.876026e9, change −20.9 % (`:10`). Dropped 0 (`:115`). Swap history lines 3.924577e8 ns against the baseline 5.3580712e9, change −92.7 % (`:73`). The run before Step 9b gave 6.801246e8 ns.
-- **Interactive runs (ARCHITECT, Release, ROG Ally Z1 Extreme).** `seq 1 1000000` 3.827 s total; Windows Terminal 1:07.03, Rio 1:15.55, Alacritty 1:24.81 (`comparison.md:104-115`).
-- **Terminal workers told.** The swap and the image record report boundaries to the Model. Readers load the rows seq_cst after their hold store (D1).
-- **Per-line report cost.** The swap reported 3-5 `storeValue` calls per line. Step 9b reports `endLine` and `closedLine` once per write call, and `firstLine` only on change.
-- **Mistakes owned.** I applied Step 2 myself (four lines in three files) against the 1-2 line limit, then delegated all later code. I first wrote "the orchestrator is told"; ARCHITECT corrected it.
-
-### State for Continuation
-- Not built or tested by ARCHITECT after the told-workers plan. The scout run compiled the Release ProfileSymbols build with exit 0.
-- Auditor F11 (a `RecordJob` decodes on exit) and F13 (name list against delegation prompts) are not resolved. Read `jam_PreviewComponent.cpp` `RecordJob` and the told-workers audit before acting.
-- Open rulings for ARCHITECT: the `set` or `apply` name of the three in-place reads (`applyPending` keeps `apply` by ARCHITECT's concurrency test); the seven-atomic argument list of `TerminalHistory::addLines`; the decoder `reply` and `buffer` FIFOs and the swap `liveOutputs` and `lines` as lanes; EVE `getValue()` sites against `getRawParameterValue`; the `device` and `tty` member order.
-- `jam_ParameterBase.h` store doc blocks still say "relaxed"; the store is seq_cst (`PLAN-swap-risks.md` Step 1).
-- `Source/windows/eve-cygwinPTY v0.0.1 Windows.zip` is rebuilt by each scout run.
-- Nothing from this sprint is committed.
-
-### Debts Paid
-- `DEBT-20261117T223541` — one swap file per instance removed the choke; ARCHITECT confirmed continuous output, and scout shows 0 dropped.
-
-### Debts Deferred
-- `DEBT-20261117T223545` — the prompt printed before seq finished. Not re-observed; the entry stays.
-- `DEBT-20261115T221459` — END load, close, focus and keyboard on Windows (unchanged).
-- `DEBT-20261105T000000` — Windows runtime test of the image preview (unchanged).
 
 ---
 
