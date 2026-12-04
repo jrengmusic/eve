@@ -52,6 +52,7 @@ The shell integration adds an `eve` command to `PATH`, so a script or a child pr
 
 - `eve command <name>` — runs an EVE command, the same command a key binding runs.
 - `eve preview <file> [argument]` — shows the image file at the cursor. No image bytes cross the terminal. The argument is one iTerm2 argument string, such as `width=20` or `width=20;height=10`. In an fzf preview command, `eve preview {}` fills the preview box. `eve preview` with no file shows nothing.
+- `eve finder [args]` — opens the FuzzyFinder popup over the filesystem or a piped list, and replies with the selected path(s).
 
 ### Formats and platforms
 
@@ -77,7 +78,7 @@ On first launch, EVE writes its app config to `~/.config/end/eve/display.md`: di
 | Terminal images taken over from iTerm2, Sixel and Kitty, shown by Preview | In progress |
 | Column lists from `ls`, in OPEN mode; `ctrl+shift+j` and `ctrl+shift+k` move the column list | Done |
 | FuzzyFinder at the prompt: fzf search and Finder browse | In progress |
-| Markdown files open as a full view, rendered as Whelmed renders them | In progress |
+| Markdown files open as a full view, rendered as Whelmed renders them | Done |
 
 ---
 

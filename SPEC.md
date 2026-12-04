@@ -364,7 +364,7 @@ always UNIDIRECTIONAL, always SSOT, no copy, no shadow state"*.
 |---|---|---|
 | **Terminal** | center core | Renders the content SSOT + active grid; input → PTY |
 | **FuzzyFinder** | ephemeral dropdown at the active prompt | `jam::FinderComponent` in a `juce::PopupMenu`: a `jam::MatrixComponent` of `SearchPane`, `ListPane` (`DirectoryListComponent`) and `PreviewPane`; fzf search and Finder browse |
-| **Preview** | the FuzzyFinder right pane, or in the terminal cells | v1: images (SKiT decoder formats) + read-only text/code |
+| **Preview** | the FuzzyFinder right pane, or in the terminal cells | images (SKiT decoder formats), Markdown (`StyleMarkdown`), read-only text/code, and styled file metadata (`StyleTerminal`) |
 
 All Components are peers in the app layout. An ephemeral component comes and goes without
 any effect on the terminal Component's content or the decoder on the clock (a message-thread
@@ -1065,7 +1065,7 @@ comparison"*.
   `keyboardModesAlternate`, `numKeyboardModesNormal`, `numKeyboardModesAlternate`,
   `syncStart`, `layer`, `sequence`, `pendingClipboard`, `heldLine`, `heldImage`, `firstLine`,
   `endLine`, `closedLine`, `lineIndex`, `firstImage`, `endImage`, `imageIndex`, `inputMode`,
-  `outputMode` and `finderDirectory` (`parameters.md`, `## model`).
+  `outputMode`, `finderDirectory`, `numFinderRequests` and `shellNotFound` (`parameters.md`, `## model`).
   ARCHITECT: *"everything should
   be Parameter, no strays ana manual state management allowed"*. `cursor` is one int: `jam::Cell::Point::pack()`, so the line and
   the column change together. `cursorShape` is a key of `map::CursorShape`, from

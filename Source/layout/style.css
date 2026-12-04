@@ -102,6 +102,10 @@
     --PaneComponent--outlineColourId: var(--mediterranea);
     --PaneComponent--focusedOutlineColourId: var(--caribbeanBlue);
     --ListBox--backgroundColourId: var(--blank);
+    --FilePreview--metadataBackgroundColourId: var(--corbeau);
+    --FilePreview--metadataIconColourId: var(--paradiso);
+    --FilePreview--metadataLabelColourId: var(--tranquiliTeal);
+    --FilePreview--metadataTextColourId: var(--crystal);
     --Markdown--textColourId: var(--carbon);
     --Markdown--headingColourId: var(--carbon);
     --Markdown--codeTextColourId: var(--carbon);
