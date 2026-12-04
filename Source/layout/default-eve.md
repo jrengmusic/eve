@@ -72,11 +72,11 @@ normal mode. In terminal mode every other key goes to the shell.
 +------------------+--------+-------------------------+--------------------+-----------------------------------+
 | toggle           | string | tab                     | finder fuzzy       | Mark the row, then move down.     |
 +------------------+--------+-------------------------+--------------------+-----------------------------------+
-| tree down        | string | ctrl+j "cursor down"    | fuzzy              | Move down in the list.            |
+| fuzzy down       | string | ctrl+j "cursor down"    | fuzzy              | Move down in the list.            |
 +------------------+--------+-------------------------+--------------------+-----------------------------------+
-| tree up          | string | ctrl+k "cursor up"      | fuzzy              | Move up in the list.              |
+| fuzzy up         | string | ctrl+k "cursor up"      | fuzzy              | Move up in the list.              |
 +------------------+--------+-------------------------+--------------------+-----------------------------------+
-| open file        | string | return                  | fuzzy              | Accept the row.                   |
+| fuzzy open       | string | return                  | fuzzy              | Accept the row.                   |
 +------------------+--------+-------------------------+--------------------+-----------------------------------+
 | previous history | string | ctrl+p                  | fuzzy              | Show the previous query.          |
 +------------------+--------+-------------------------+--------------------+-----------------------------------+

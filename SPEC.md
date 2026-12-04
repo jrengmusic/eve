@@ -1014,7 +1014,7 @@ The editor mode, `mode` (a `map::EditorMode` key: 0 `normal`, 1 `visual`, 2 `ter
 3 `open`, 4 `reader`), exists only as the `mode` Model row, with the default `terminal`
 (`Source/layout/parameters.md`). `layer` and `sequence` are Model rows on the same tree.
 ARCHITECT: *"why copy? no copy allowed"*. The key 5 `panel` belongs to the markdown panel
-node. The key 37 `finder` belongs to the finder state of the FuzzyFinder.
+node. The keys 37 `finder` and 38 `fuzzy` belong to the finder state of the FuzzyFinder.
 
 [AMENDED 2026-11-07] ARCHITECT: *"its NORMAL, VISUAL (block, line, etc), TERMINAL are the
 canon"*; *"but we can register arbitrary MODE, with callback."*; *"the usage of Status bar as
@@ -1152,6 +1152,7 @@ later sprints implement it.
 | Tree down, up, left, right | | | `j` `k` `h` `l` (and the arrows; `return` opens a folder) |
 | Type in the search bar | | | `i` |
 | Return to the tree | | | `escape` in the search bar, when the finder opened in the tree |
+| Fuzzy down, up | | | `ctrl+j`, `ctrl+k` (and down, up arrows) in the search bar |
 | Accept the row | | | `return` in the search bar |
 | Mark the row, then move down | | | `tab` |
 | Previous query, next query | | | `ctrl+p`, `ctrl+n` in the search bar |
