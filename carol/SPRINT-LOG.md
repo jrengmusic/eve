@@ -36,6 +36,49 @@
 
 ## SPRINT HISTORY
 
+## Sprint: TextEditor event-driven scrolling, VISUAL drag stability, and ANSI 188 styling ✅
+
+**Date:** 2026-12-06
+**Duration:** 03:30
+
+### Agents Participated
+- CONDUCTOR — Sprint plan, ODE diagnosis of VISUAL/NORMAL scroll jump and `agy` `OSC 8` highlight, audit validation, Doxygen blocks for `jam_TextEditor.h`, this log.
+- Engineer — `Id::scrollPosition` and `Id::previousMode` state wiring, `setViewToBounds` drift fix, JUCE `Viewport::autoScroll` drag repeat, `removeHeadBlocks` height compensation, `setWinsize()` stability, `setJobs()` live-block ordering, `style.css` ANSI 188 override, and all 5 audit fixes.
+- Auditor — Comprehensive wholesale audit across `jam` and `eve` (5 findings, all confirmed and resolved).
+- Housekeeper (`caroline --mcp`) — Invoked over `jam_TextEditor.h`; timed out at 3 min on the 1825-line header. CONDUCTOR applied the 3 Doxygen blocks directly via `saw`.
+- Instrumentalist (`caroline --mcp`) — Debug ODE builds (`EVE` Standalone) and post-audit Release verification build (`libEVE_SharedCode.a` compiled clean; MCP timed out at 3 min during final link).
+
+### Files Modified (6 total)
+jam:
+- `cast/gui.md:84, 96` — added `@id` `previousMode` and `scrollPosition`.
+- `generated/jam_Gui.h:86, 98`, `generated/jam_Gui.cpp:78, 90` — added `Id::previousMode` and `Id::scrollPosition` definitions.
+- `jam_gui/widgets/jam_TextEditor.h:848-850, 916-919, 1386-1399` — changed `removeHeadBlocks()` return type to `float`, added `isFollowingTail()` and `setCursorPosition()`, removed `previousMode` member, and updated Doxygen blocks.
+- `jam_gui/widgets/jam_TextEditor.cpp` — routed vertical scroll through `state[Id::scrollPosition]` with clamped feedback (`setViewToEnd`, `setViewToRow`, `setViewToBounds`, `moveHalfPage`, `scrollDocumentStart`, `addBlocks`, `setNextBlock`); removed fractional-row subtraction in `setViewToBounds`; split `setCursorPosition` from `setCursor` and wired JUCE `beginDragAutoRepeat` + `viewport.autoScroll` for mouse drag; ordered `historyJob` before `liveJob` and gated `liveJob` on `getHistoryEnd() >= live.closedLine`; computed `setWinsize()` from `getLocalBounds().withTrimmedRight (viewport.getScrollBarThickness())` so `statusBar` show/hide never emits `SIGWINCH`; moved `previousMode` into `state[Id::previousMode]`; extracted `isFollowingTail()`; removed duplicate `setSingleStepSizes` in `lookAndFeelChanged()`.
+eve:
+- `Source/layout/style.css:92` — added `--Ansi--colour188ColourId: var(--littleMermaid);` so `agy` `ESC[48;5;188m` link prefixes render subtly without affecting `OPEN` mode (`--TextEditor--linkLabelBackgroundColourId`).
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+
+### Problems Solved
+- Eliminated upward scroll drift during VISUAL mouse drag by removing fractional-row subtraction in `setViewToBounds`, separating cursor-only `setCursorPosition` from `keepCursorVisible`, and delegating edge auto-scroll to JUCE `Viewport::autoScroll`.
+- Eliminated 1-viewport jump and scrollback wipe on `TERMINAL -> VISUAL / NORMAL` by keeping `setWinsize()` independent of `statusBar` visibility (no `SIGWINCH` on mode change) and gating `liveJob` installation on `getHistoryEnd() >= live.closedLine`.
+- Proved via raw SGR ODE trace that `agy` emits `ESC[34;48;5;188;4m` on char 0 of `OSC 8` links followed by `ESC[49m`; styled `--Ansi--colour188ColourId` to `var(--littleMermaid)` in `EVE` `style.css` without touching `OPEN` mode.
+- Resolved all 5 Auditor findings: clamped `Id::scrollPosition` in listener reaction, moved `previousMode` to `state[Id::previousMode]`, unified `moveHalfPage`/`scrollDocumentStart` onto `Id::scrollPosition`, extracted `isFollowingTail()`, and removed redundant `setSingleStepSizes`.
+
+### State for Continuation
+- Post-audit `EVE` Release build compiled `libEVE_SharedCode.a` cleanly before the 3-minute MCP timeout during final link; run a fresh `cast` build when ready to test the Release binary.
+- Stale completed Sprint 17 plan remains at `../jam/PLAN-console-view-and-text-editor-ux.md` (unmodified this sprint).
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- None
+
+---
 ## Sprint: Finder component style — ANSI 256 file-icon colours, LAF metadata styling, markdown tableCell fix, audit of last 2 sprints ✅
 
 **Date:** 2026-12-04
@@ -345,125 +388,6 @@ eve (2):
 
 ### Debts Deferred
 - `DEBT-20261105T000000` — Windows runtime test of the image preview (unchanged).
-
----
-
-## Sprint: Rendering and live rows — colour emoji on Windows, cast output in UTF-8, backgrounds from the cells, the live block waits only for the closed line of OSC 133 D ✅
-
-**Date:** 2026-11-24
-**Duration:** 03:55 (05:51 to 09:46 +0700)
-**Plan:** `PLAN-rendering-and-live-rows.md` (Steps 0 to 8)
-**Scope (ARCHITECT):** five defects. **[1]** Emoji render monochrome on Windows. **[2]** A `cast` build prints gibberish on Windows. **[3]** The Claude Code plan dialog is stuck when it is higher than the viewport. **[4]** Block backgrounds move on scroll, with holes and trails. *"either quoted user prompt, or diff (red/green) should not stop at text length. but always full winsize width"*. **[5]** Claude Code `/tui classic` goes blank. Then *"END is in scope"*, *"NO AUDIT, until runtime proven fixed"*, `/audit`, `/log`.
-
-### Agents Participated
-- COUNSELOR — the root-cause reads, the plan, the read of each Engineer change, the filter of the audit findings, the check of the doxygen pass and its text corrections, this log.
-- Pathfinder — inventories, git evidence, the doxygen pass.
-- Engineer — the code of the plan steps, the runtime fixes and the audit fixes.
-- Auditor (opus) — one run: 9 findings.
-
-### Files Modified (38 total)
-
-jam (31):
-- `jam_core/text/jam_AttributedString.cpp:353` — `getCodepoint` gives a space for a `contentCodepoint` atom with codepoint 0 that is not a spacer tail. U+0000 no longer reaches the line break rules.
-- `jam_core/text/jam_AttributedChar.{h,cpp}` (`.cpp:3436`) — new `hasBackground`.
-- `jam_graphics/fonts/jam_GlyphArrangement.{h,cpp}` — new `getBackground`, `addBackgrounds` (`.cpp:586-654`), `setEntryAdvances` (`.cpp:131`). `getDrawRuns` builds the background runs before the glyph runs and takes `right`. `addGlyph` and `Run::matches` hold no background colour. `addBackground` is deleted. The glyphs of one multi-glyph cluster share the advances of its cells.
-- `jam_graphics/fonts/jam_GlyphRasterizer.{h,cpp}` (`.cpp:383-414`, `:495-517`) — new `getImageLayer`: COLR layers become one ARGB image layer. `rasterizeEdgeTable` sends it through the one emoji path.
-- `jam_graphics/jam_graphics.cpp:1`, `:7` — `#define JUCE_GRAPHICS_INCLUDE_RENDERING_HELPERS 1`, which `EdgeTableFillers` needs.
-- `jam_graphics/fonts/jam_TerminalGlyph.h:341`, `:353` — the up and left arms of `drawLines` reach the corner pixel.
-- `jam_style/jam_StyleCustom.{h,cpp}`, `jam_terminal/style/jam_StyleTerminal.{h,cpp}` — new virtual `setRowSpans` with an empty base. The terminal style makes the rows cover every cell.
-- `jam_gui/widgets/jam_TextBlock.{h,cpp}` — `setTextRows` calls `setRowSpans`. `addRuns` takes the right edge and gives it to the rows of a line with `Id::isFilled`.
-- `jam_gui/widgets/jam_TextEditor.{h,cpp}` (`.cpp:1626-1627`) — `hasLive` waits only for `Id::closedLine`.
-- `jam_terminal/buffers/jam_TerminalBuffer.{h,cpp}` — per-slot `rowWidths` and `continuedRows`, `endClosedRow`, `isFilled`, `isContinued`. `writeRow` and `getNumBytes` carry `isFilled`. `prepare` gives the new width to a kept row that is not full.
-- `jam_terminal/document/jam_AnsiDocument.{h,cpp}` — `addSegments` takes the tokens from `ReflowDocument::getCellSegments`, with the first segment at cell 0. New `isFilePath`, used by `addRangeLink`. `addWrappedLine` takes `Id::isFilled` of its last row.
-- `jam_terminal/document/jam_TerminalHistory.{h,cpp}` — reads `isFilled`. The live root holds `Id::closedLine`.
-- `jam_terminal/document/jam_TerminalSwap.{h,cpp}` (`.cpp:158`, `:168`) — a row that is not continued closes its line. A row is a wrapped row only when the line before it is not closed.
-- `jam_markdown_graphics/graphics/jam_MarkdownGraphics.cpp:474`, `jam_mermaid_diagram/diagram/jam_MermaidGraphics.cpp:774` — pass `0.0f` for `right`.
-- `cast/terminal.md:70`, `generated/jam_Terminal.{h,cpp}` — the row `isFilled`; the generated files come from `cast`.
-- Doxygen of the headers above.
-
-eve (5):
-- `cast/cmake.cast:634`, `cygwinPtyBundle.cmake:18` — `ENCODING UTF-8` on the `cast` call. The second file is generated.
-- `test/glyphs.sh` — `get_glyph` writes UTF-8 bytes, because zsh on cygwin cuts `\U` to 16 bits. `print_codepoints` counts columns.
-- `Source/windows/eve-cygwinPTY v0.0.1 Windows.zip` — build output.
-- `PLAN-rendering-and-live-rows.md` — new, the locked plan.
-
-end (2):
-- `cast/cmake.cast:564`, `pluginBundle.cmake:19` — `ENCODING UTF-8` on the `cast` call. The second file is generated.
-
-`end/.project` is also modified in the tree (+337 lines). No plan step names it.
-
-### Alignment Check
-- [x] BLESSED principles followed — each new row value has one owner, `TerminalBuffer`, and the lifetime of its slot. Text, background, caret and selection read the same row spans. One emoji path.
-- [x] NAMES.md adhered — every new name joins a family of the plan's inventory, or a sibling predicate.
-- [x] MANIFESTO.md principles applied — no new struct, no new atomic, no allocation on the clock. The frame tells the reader one number.
-- [ ] Not built after the audit fixes and the doxygen pass.
-- [ ] The doxygen index is not regenerated (`<leader>bd` in jam).
-
-### Problems Solved
-- **[1] Monochrome emoji.** `rasterizeEdgeTable` accepted only an image layer. Segoe UI Emoji gives COLR `ColourLayer` items. ARCHITECT's screenshots show colour.
-- **[2] Gibberish.** `cmake -P` decoded the child output as the console code page. `ENCODING UTF-8` keeps the bytes. ARCHITECT: *"cast output clean"*.
-- **[3] [5] Hidden live block.** The live frame named `numHistoryRows`, but history reads only closed lines and the last stored line stays open. One scrolled row hid the live block until OSC 133 D. The frame now names the closed line of D. Not proven in a real Claude Code session.
-- **[4] Backgrounds.** A background existed only for a glyph, and an erased cell gives no glyph. Each run painted its backgrounds just before its own glyphs. The backgrounds now come from the cells and paint first. The rows cover every cell. A background that reached the edge fills the content width. ARCHITECT: *"no issue with bg colour so far"*.
-- **Emoji clusters.** Segoe UI Emoji shapes the family ZWJ sequence to 3 glyphs and a flag to 2. Each glyph took its own advance. The glyphs now share the cells of the cluster (`SPEC.md:833-834`).
-- **Assert in END inside EVE.** A path with leading separators and no host reached `juce::File` (`juce_File.cpp:162`). `isFilePath` gives no file link for it on Windows. ARCHITECT: *"1. clean"*.
-- **Audit (9).** Eight fixed, one fixed in part. The `C:/../x` test of finding 5 is rejected: it removes the links of `D:/a/../b`, and `//../x` still asserts.
-- **Mistakes owned.** The doxygen run had too many symbols and ran to the 15-minute watchdog. Four of its texts did not agree with the code; they are corrected.
-
-### State for Continuation
-- Build EVE and END first. Verify the diff and the quoted prompt on scroll and resize, a long wrapped line in history, the `printf` emoji line, and `test/glyphs.sh`.
-- **[3] [5]** Verify a real Claude Code plan dialog that is higher than the window, in `/tui classic` and in fullscreen. The replay of `raw.bin` does not prove it (ARCHITECT: *"i dont think it relevant to actual session"*).
-- **[4]** Verify the history backgrounds after a resize on macOS.
-- Known limit, from ruling M2 (*"Writer publishes closed end"*): while a wrapped line or a grid is open at the scroll edge, its rows show in neither history nor live until it closes. Read `jam_TerminalSwap.cpp:158-169`.
-- Known limit: the text `C:/../x` still reaches the Debug assert of `juce::File`. Read `isFilePath` in `jam_AnsiDocument.cpp`.
-- The doxygen block of `drawLines` (`jam_TerminalGlyph.h:330`) was the last item of the stopped pass. `TextBlock::addGraphics`, `setTextRows` and `addRow` have no block (`jam_TextBlock.h:56`, `:82`, `:109`).
-- The END commit of this sprint is `c79470b` (2026-11-24 09:49 +0700). Read `git status` for jam and eve.
-- The plan did not put the `DEBT.md` entries in its scope (CAROL.md Documentation). COUNSELOR's first form of this entry listed no debt as paid. ARCHITECT corrected it.
-
-### Debts Paid
-- `DEBT-20261117T223545` — the prompt no longer prints before `seq` finishes. ARCHITECT: *"no issue with active prompt race with seq anymore, that have been paid."* (END Sprint 110). This sprint rewrote that gate. The live block waits for the row that D closed (`jam_TerminalBuffer.cpp:364-365`, `jam_TextEditor.cpp:1625-1627`), and D scrolls every row above the cursor into history (`jam_TerminalProcessor.cpp:1224-1227`).
-- `DEBT-20261115T221459` — END load, close, focus and keyboard on Windows. ARCHITECT: *"focused issues fixed"* (END Sprint 110) and *"the only debt untested is image"*. No scout run after 2026-11-13 measured load or close.
-
-### Debts Deferred
-- `DEBT-20261105T000000` — image preview, untested on Windows. ARCHITECT: *"the only debt untested is image, that's also untested on latest build on mac"*.
-
----
-
-## Sprint: macOS launch abort — a line with no Id::heights uses the cell height ✅
-
-**Date:** 2026-11-19
-**Duration:** One session. The start and end times are not recorded.
-**Scope (ARCHITECT):** The macOS crash stack (`std::terminate` from `juce::MessageQueue::runLoopSourceCallback`), *"regression with windows eve"*. Then *"probably related to Document changes at jam?"*. Then `/go`.
-
-### Agents Participated
-- COUNSELOR — the trace spec, the root cause from the jam diffs, the fix specification, the read of the Engineer change, this log.
-- Pathfinder — the crash report, log and git evidence; the whatdbg crash trace of the Release Standalone.
-- Engineer — the change in `jam_TextBlock.cpp`.
-
-### Files Modified (1 total)
-- `jam/jam_gui/widgets/jam_TextBlock.cpp:243-251` — `TextBlock::addRowHeights` reads `Id::heights` only when `line.contains (Id::heights)`. Otherwise each row takes the cell height through `juce::jmax (cellHeight, height)`. This is the contract at `jam_TextBlock.h:114`: *"A line with no `Id::heights` uses the cell height for each row."*
-
-### Alignment Check
-- [x] BLESSED principles followed — positive nesting, no bail-out guard. The fix adds no per-cell copy of the cell height to the terminal lines, because that copy would be shadow state.
-- [x] NAMES.md adhered — no new name. `contains` and `get` are the owner API of `Document::Element`.
-- [x] MANIFESTO.md principles applied — the data is read where it lives; nothing is copied.
-
-### Problems Solved
-- **EVE aborts at launch on macOS.** The whatdbg stderr shows `libc++abi: terminating due to uncaught exception of type std::out_of_range: Element::get: absent key heights`. The throw is at `jam_Document.h:297`.
-- **Why the stack ends at `runLoopSourceCallback`.** That function is `noexcept` (`JUCE/modules/juce_events/native/juce_MessageQueue_mac.h:110`). Any throw from a message callback calls `std::terminate` there, and the frames that threw are lost.
-- **Root cause.** The staged jam `Document` change deleted `Token::find` and `Element::find`, which returned `nullptr` for an absent key. `addRowHeights` moved to the throwing `get` and lost its `heights != nullptr` branch. The terminal lines have no `Id::heights` (`jam_AnsiDocument.cpp:220-222`, `:526-534`). `StyleCustom::setLineAdvances` fills only `Id::advances` (`jam_StyleCustom.cpp:126-137`). The eve Windows commits did not cause the abort.
-- **The other migrated `find` sites.** The staged diff has eight more. Each one keeps its absent-key behaviour: a `get` with a default, `contains` then `get`, or a `gridStart` dereference that had no null test before either.
-
-### State for Continuation
-- Not built. Not tested by ARCHITECT. Rebuild EVE (`cast cast/spell.md`), then launch the Standalone on macOS.
-- The jam working tree has a large staged and unstaged change set from other work. The fix is one hunk in `jam_TextBlock.cpp`. Read `jam_TextBlock.cpp:234-268` before acting.
-- The uncommitted `JsonDocument::get` now throws on an absent key (`jam-uncommitted.diff:147`). Its callers are not checked. That throw is not the cause of this abort, because the abort message names `Element::get`.
-- This log keeps more than 5 entries. The rotation did not run.
-
-### Debts Paid
-- None
-
-### Debts Deferred
-- None
 
 ---
 
