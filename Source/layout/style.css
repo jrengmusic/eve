@@ -5,6 +5,7 @@
     --paradiso: #4E8C93;
     --caribbeanBlue: #01C2D2;
     --mediterranea: #33535B;
+    --littleMermaid: #2C4144;
     --carbon: #333435;
     --mattWhite: #FEFFD2;
     --blueBikini: #00C8D8;
@@ -88,7 +89,7 @@
     --Ansi--colour14ColourId: var(--blueBikini);
     --Ansi--colour15ColourId: var(--paleSky);
     --Ansi--colour16ColourId: var(--blank);
-    --ScrollBar--thumbColourId: var(--carbon);
+    --ScrollBar--thumbColourId: var(--littleMermaid);
     --ScrollBar--trackColourId: var(--blank);
     --Label--backgroundColourId: var(--glassNarwhalGrey);
     --Label--textColourId: var(--paradiso);
