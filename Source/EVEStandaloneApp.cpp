@@ -7,8 +7,6 @@ EVEStandaloneApp::MainWindow::MainWindow (std::unique_ptr<juce::Component> edito
 {
     jassert (getEditor() != nullptr);
 
-    juce::LookAndFeel::setDefaultLookAndFeel (&getContentComponent()->getLookAndFeel());
-
     setVisible (true);
 }
 
@@ -17,8 +15,6 @@ EVEStandaloneApp::MainWindow::~MainWindow()
     getEditor()->processor.editorBeingDeleted (getEditor());
 
     clearContentComponent();
-
-    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 void EVEStandaloneApp::MainWindow::focusGained (FocusChangeType)

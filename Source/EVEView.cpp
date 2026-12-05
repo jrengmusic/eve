@@ -367,6 +367,19 @@ void EVEView::registerTerminalEvents()
         }
     });
 
+    terminalEvents.add (Id::focus, [this] (const juce::Identifier&, const juce::ValueTree& terminal)
+    {
+        if (static_cast<bool> (terminal.getProperty (Id::focus)))
+        {
+            if (isShowing())
+                grabKeyboardFocus();
+        }
+        else if (terminal.getProperty (Id::finderDirectory).toString().isNotEmpty())
+        {
+            jam::dismissAllActiveMenus();
+        }
+    });
+
     terminalEvents.add (Id::finderDirectory, [this] (const juce::Identifier&, const juce::ValueTree& terminal)
     {
         const auto path { terminal.getProperty (Id::finderDirectory).toString() };
@@ -380,7 +393,8 @@ void EVEView::registerTerminalEvents()
         }
         else
         {
-            applyToTextEditors ([] (jam::TextEditor& editor) { editor.grabKeyboardFocus(); });
+            if (isShowing() and static_cast<bool> (terminal.getProperty (Id::focus)))
+                grabKeyboardFocus();
         }
     });
 
@@ -438,7 +452,7 @@ void EVEView::initialiseTheme (const juce::ValueTree& settings)
 {
     styleManager.create (layout.fonts, settings);
 
-    theme = std::make_unique<jam::StyleTheme> (*styleManager, model.getAppearance());
+    theme.create (*styleManager, model.getAppearance());
     setLookAndFeel (theme.get());
 }
 
@@ -909,14 +923,15 @@ void EVEView::addFinder (const juce::File& directory)
     auto finderState { getTerminalProcessor().getModel().getOrCreateChildWithName (jam::Format::toType (Id::finder), nullptr) };
     finderState.setProperty (Id::directory, directory.getFullPathName(), nullptr);
 
+    auto& finderStyle { *ephemeralStyles.add (jam::ViewManager::getStyle (jam::Registry::getInstance(), Id::textEditor.toString(), model.getAppearance())) };
     auto& previewStyle { *ephemeralStyles.add (jam::ViewManager::getStyle (jam::Registry::getInstance(), Id::markdown.toString(), model.getAppearance())) };
     jam::ViewManager::addComponent (ephemerals,
                                     ephemeralStyles,
                                     jam::Registry::getInstance(),
-                                    std::make_unique<jam::FinderComponent> (getTerminalProcessor().getModel(), finderIndex, previewStyle),
+                                    std::make_unique<jam::FinderComponent> (getTerminalProcessor().getModel(), finderIndex, finderStyle, previewStyle),
                                     Id::finder.toString(),
                                     juce::String {},
-                                    Id::textEditor.toString(),
+                                    juce::String {},
                                     juce::String {},
                                     juce::String {},
                                     model.getAppearance(),
