@@ -28,27 +28,27 @@ namespace files
  * resolved against the binary-data / asset search path at load time.
  */
 
-    const juce::String viewLayout                 { juce::String::fromUTF8 ("default-eve.md") };
-    const juce::String settingsLayout             { juce::String::fromUTF8 ("SettingsLayout.html") };
-    const juce::String parametersLayout           { juce::String::fromUTF8 ("parameters.md") };
-    const juce::String profileReport              { juce::String::fromUTF8 ("profile.md") };
-    const juce::String markdownSettingsDirectory  { juce::String::fromUTF8 (JUCE_STRINGIFY (CAST_CONFIG_DIRECTORY)) };
-    const juce::String markdownSettingsFileName   { juce::String::fromUTF8 ("eve/display.md") };
-    const juce::String standaloneSettingsFileName { juce::String::fromUTF8 ("EVE.settings") };
-    const juce::String upNormal                   { juce::String::fromUTF8 ("up_normal.svg") };
-    const juce::String upOver                     { juce::String::fromUTF8 ("up_over.svg") };
-    const juce::String upDown                     { juce::String::fromUTF8 ("up_down.svg") };
-    const juce::String downNormal                 { juce::String::fromUTF8 ("down_normal.svg") };
-    const juce::String downOver                   { juce::String::fromUTF8 ("down_over.svg") };
-    const juce::String downDown                   { juce::String::fromUTF8 ("down_down.svg") };
-    const juce::String shellIntegrationDirectory  { juce::String::fromUTF8 ("shell") };
-    const juce::String zshEnvironment             { juce::String::fromUTF8 ("zsh_zshenv.zsh") };
-    const juce::String zshIntegration             { juce::String::fromUTF8 ("zsh_integration.zsh") };
-    const juce::String bashIntegration            { juce::String::fromUTF8 ("bash_integration.bash") };
-    const juce::String powershellIntegration      { juce::String::fromUTF8 ("powershell_integration.ps1") };
-    const juce::String shellCommand               { juce::String::fromUTF8 ("eve") };
-    const juce::String cygwinPtyStamp             { juce::String::fromUTF8 (".cygwin-pty-stamp") };
-    const juce::String archiveExtension           { juce::String::fromUTF8 ("zip") };
+    const jam::Identifier viewLayout                 { "default-eve.md" };
+    const jam::Identifier settingsLayout             { "SettingsLayout.html" };
+    const jam::Identifier parametersLayout           { "parameters.md" };
+    const jam::Identifier profileReport              { "profile.md" };
+    const jam::Identifier markdownSettingsDirectory  { JUCE_STRINGIFY (CAST_CONFIG_DIRECTORY) };
+    const jam::Identifier markdownSettingsFileName   { "eve/display.md" };
+    const jam::Identifier standaloneSettingsFileName { "EVE.settings" };
+    const jam::Identifier upNormal                   { "up_normal.svg" };
+    const jam::Identifier upOver                     { "up_over.svg" };
+    const jam::Identifier upDown                     { "up_down.svg" };
+    const jam::Identifier downNormal                 { "down_normal.svg" };
+    const jam::Identifier downOver                   { "down_over.svg" };
+    const jam::Identifier downDown                   { "down_down.svg" };
+    const jam::Identifier shellIntegrationDirectory  { "shell" };
+    const jam::Identifier zshEnvironment             { "zsh_zshenv.zsh" };
+    const jam::Identifier zshIntegration             { "zsh_integration.zsh" };
+    const jam::Identifier bashIntegration            { "bash_integration.bash" };
+    const jam::Identifier powershellIntegration      { "powershell_integration.ps1" };
+    const jam::Identifier shellCommand               { "eve" };
+    const jam::Identifier cygwinPtyStamp             { ".cygwin-pty-stamp" };
+    const jam::Identifier archiveExtension           { "zip" };
 
 /**______________________________END OF NAMESPACE______________________________*/
 }// namespace files

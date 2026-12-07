@@ -104,7 +104,7 @@ public:
      *
      * @param callback  Receives the name of each command.
      */
-    void applyCommands (const std::function<void (const juce::Identifier&)>& callback);
+    void applyCommands (const std::function<void (const jam::Identifier&)>& callback);
 
     void applyFinderRequests (const std::function<void (std::string_view)>& callback);
 
@@ -137,14 +137,14 @@ public:
      */
     void setOpenCommand (std::string_view command, std::string_view path);
 
-    void setFinderReport (int status, const juce::String& key, const juce::String& selection);
+    void setFinderReport (int status, std::string_view key, std::string_view selection);
 
     /**
      * @brief Returns the paths quoted for the shell in the `shell` row of `state`, joined by one space.
      * @param paths  The paths: absolute for a file drop, relative to the finder root for a fuzzy paste.
      * @return       UTF-8 text, for a paste at the caret.
      */
-    std::string getQuotedPaths (const juce::StringArray& paths) const;
+    jam::String getQuotedPaths (const jam::Strings& paths) const;
 
 #if JAM_USING_PROFILER
     /**
@@ -268,7 +268,7 @@ private:
 
     static void applyToLane (jam::ByteFIFO& lane, const std::function<void (std::string_view)>& callback);
 
-    void addToLane (jam::ByteFIFO& lane, const juce::Identifier& countId, const char* data, int size);
+    void addToLane (jam::ByteFIFO& lane, const jam::Identifier& countId, const char* data, int size);
 
     /**
      * @brief Moves the bytes of `pendingInput` that fit into the input lane, then asks the device for a process.
@@ -326,7 +326,7 @@ private:
      *
      * @return The shell command line. openTTY() splits it into the program and its arguments.
      */
-    juce::String getShell() const;
+    jam::String getShell() const;
 
 #if JAM_USING_PROFILER
     /**
@@ -351,7 +351,7 @@ private:
      * @param directory  Folder that receives the unpacked helper files. Only the Cygwin TTY uses it.
      * @return           The TTY, with its readiness callback set.
      */
-    std::unique_ptr<jam::TerminalTTY> createTTY (const juce::String& program, const juce::File& directory);
+    std::unique_ptr<jam::TerminalTTY> createTTY (std::string_view program, const juce::File& directory);
 
 #if JUCE_WINDOWS
     /**
@@ -363,7 +363,7 @@ private:
      * @param program  Shell program, as an absolute path. A relative path gives an empty File.
      * @return         Runtime file, or an empty File when no candidate is found.
      */
-    static juce::File getRuntime (const juce::String& program);
+    static juce::File getRuntime (std::string_view program);
 #endif
 
     juce::AudioProcessor&
@@ -373,11 +373,11 @@ private:
         bypass;///< Atomic of the bypass parameter in the model. `process()` runs only while it is 0.
     jam::Model
         state;///< Terminal Model. Its tree is the `terminal` child of the model state. The events store the terminal state into it, and the flush writes it to the tree.
-    const juce::Identifier terminalTag { jam::Format::toType (Id::terminal) };///< Identifier of the `terminal` tree, built at construction.
+    const jam::Identifier terminalTag { jam::Identifier::toType (Id::terminal) };///< Identifier of the `terminal` tree, built at construction.
     std::optional<std::reference_wrapper<const std::atomic<int64_t>>> background;   ///< Caches the atomic reference to the `Id::background` parameter from construction for lock-free reads in `process()`.
     jam::TerminalProcessor::Events
         events;///< Event setters that copy the terminal state to the Model lane, keyed by event ID.
-    std::string pendingInput;    ///< Input bytes that wait for room in the input lane.
+    jam::String pendingInput;    ///< Input bytes that wait for room in the input lane.
     size_t pendingInputOffset { 0 };    ///< Index of the first byte of `pendingInput` that waits for room in the input lane. The bytes before it already entered the lane.
     jam::ByteFIFO input;///< Input lane from the view to the TTY.
     jam::ByteFIFO commands;///< Command names from the shell to the view.
@@ -385,7 +385,7 @@ private:
     jam::ByteFIFO gridEvents;///< @brief Carries the grid events from handleAsyncUpdate() to setGridEvents().
     jam::ByteFIFO images;///< Lane of the image records from the decoder to the swap. The decoder writes it, and writePendingData() consumes it through the swap.
     juce::AbstractFifo liveSlots { jam::TerminalSwap::numLiveSlots };///< Lane of the live slots. The decoder fills a slot through the swap, and the text editor getter hands the lane to the reader, which takes a ready slot.
-    const std::array<juce::Identifier, 2> gridEventTypes { Id::gridStart, Id::removedGridStart };    ///< The two identifiers select the list update of each index. The position of each identifier is the index that its event writes to `gridEvents`. Index 0 appends a grid start. Index 1 removes the grid start at a line.
+    const std::array<jam::Identifier, 2> gridEventTypes { Id::gridStart, Id::removedGridStart };    ///< The two identifiers select the list update of each index. The position of each identifier is the index that its event writes to `gridEvents`. Index 0 appends a grid start. Index 1 removes the grid start at a line.
     jam::TerminalProcessor
         terminalProcessor;///< Decoder of the TTY output into the rows of `terminalBuffer`.
 

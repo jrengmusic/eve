@@ -57,7 +57,7 @@ public:
      * @param directory  Folder that holds the integration scripts.
      * @return           Variables for the shell, in addition to the environment of the parent.
      */
-    static juce::StringPairArray getShellEnvironment (const juce::String& shell, const juce::File& directory);
+    static juce::StringPairArray getShellEnvironment (std::string_view shell, const juce::File& directory);
 
     /**
      * @brief Returns the command-line arguments of the shell.
@@ -70,7 +70,7 @@ public:
      * @param directory  Folder that holds the integration scripts.
      * @return           Space-separated arguments for the shell. The string is empty when the shell needs none, or when the setting is off.
      */
-    static juce::String getShellArguments (const juce::String& shell, const juce::File& directory);
+    static jam::String getShellArguments (std::string_view shell, const juce::File& directory);
 
     /**
      * @brief Appends a file path to a command line, quoted for the shell.
@@ -81,7 +81,7 @@ public:
      * @param shell   Shell program name or absolute path. The function keys on the file name without extension.
      * @param path    Path to quote.
      */
-    static void appendPath (std::string& output, const juce::String& shell, std::string_view path);
+    static void appendPath (jam::String& output, std::string_view shell, std::string_view path);
 
     /**
      * @brief Tells whether a path holds a control byte.

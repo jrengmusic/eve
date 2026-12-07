@@ -12,8 +12,8 @@ TerminalMemoryTTY::~TerminalMemoryTTY()
     cancelPendingUpdate();
 }
 
-bool TerminalMemoryTTY::open (const jam::AsyncUpdater*, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, const juce::String& shell,
-                              const juce::String& args, const juce::String& workingDirectory,
+bool TerminalMemoryTTY::open (const jam::AsyncUpdater*, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, std::string_view shell,
+                              std::string_view args, std::string_view workingDirectory,
                               const juce::StringPairArray& environment)
 {
     jassert (onBytesReady != nullptr);

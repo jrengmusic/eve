@@ -128,7 +128,7 @@ private:
         jam::PluginEditorLayout::create<jam::SettingsDocument<jam::ConfigDocument>> (
             BinaryData::fetcher,
             files::viewLayout,
-            files::viewLayout,
+            files::viewLayout.toString(),
             [this] (const auto& fallback)
             {
                 applyRule (Id::engine, fallback);
@@ -145,7 +145,7 @@ private:
     jam::AudioModel model { parameterManager,
                             *this,
                             jam::ParameterLayout::get (*jam::MarkdownDocument::getOrCreate (
-                                juce::Identifier { files::parametersLayout })) };
+                                files::parametersLayout)) };
 
     jam::SharedInstance<jam::StyleManager> styleManager;
 

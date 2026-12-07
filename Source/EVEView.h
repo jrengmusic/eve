@@ -276,7 +276,7 @@ private:
      * @param file  File to open.
      * @return      Command text of the entry. The string is empty when the sheet has no entry.
      */
-    juce::String getOpenCommand (const juce::File& file) const;
+    jam::String getOpenCommand (const juce::File& file) const;
 
     /**
      * @brief Opens the url of the terminal. A local file goes to `openFile (file, terminal)`. Any other url opens in the default browser.
@@ -330,7 +330,7 @@ private:
      * @param arguments  The `key=value;…` text of the request; empty for a ctrl+f request.
      * @param sink       The sink of the request: empty for a protocol request, `open` for a ctrl+f request.
      */
-    void setFinderRequest (std::string_view arguments, const juce::String& sink);
+    void setFinderRequest (std::string_view arguments, std::string_view sink);
 
     /**
      * @brief Ends a finder request.
@@ -371,7 +371,7 @@ private:
      * @param callback    Runs once for each matching component.
      */
     template <typename ChildType, typename Callback>
-    void applyToChildren (const juce::Identifier& type, Callback&& callback) const
+    void applyToChildren (const jam::Identifier& type, Callback&& callback) const
     {
         jam::Component::applyFunctionRecursively (view.get(), [&type, &callback] (juce::Component* child)
         {
@@ -418,7 +418,7 @@ private:
      *
      * @param name  Name of the command.
      */
-    void invokeCommand (const juce::Identifier& name);
+    void invokeCommand (const jam::Identifier& name);
 
     /**
      * @brief Adds the handlers of the `terminal` tree properties to `terminalEvents`.
@@ -466,8 +466,8 @@ private:
     /** Overlay that shows the settings message. It shows the message when the message callback runs with a non-empty MESSAGE component property. */
     jam::MessageOverlay messageOverlay;
 
-    jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> terminalEvents;    ///< Handlers of the `terminal` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
-    jam::Function::Map<juce::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> finderEvents;      ///< Handlers of the `finder` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> terminalEvents;    ///< Handlers of the `terminal` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> finderEvents;      ///< Handlers of the `finder` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
     jam::Function::Map<std::string_view, jam::Function::pointerCapacity, void (const juce::ValueTree&)> sinks;
     jam::FinderIndex finderIndex { getTerminalProcessor().getModel(), Id::cacheName, ProjectInfo::versionString };
 

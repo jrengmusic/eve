@@ -8,17 +8,24 @@ static constexpr std::string_view pathSeparators { "/\\" };
 
 bool ShellIntegration::isShellIntegrated()
 {
-    const auto text { jam::ParameterManager::getInstance()->getDefaultValueForSettings (jam::Format::toTag (Id::shellIntegration), Id::tokenTrue.toString()) };
+    const auto text { jam::ParameterManager::getInstance()->getDefaultValueForSettings (jam::String::toTag (Id::shellIntegration), jam::Strings::getView (Id::tokenTrue.toString())) };
 
-    return juce::Identifier { text } == Id::tokenTrue;
+    return jam::Identifier { text } == Id::tokenTrue;
 }
 
 juce::File ShellIntegration::getStartDirectory()
 {
     const auto homeDirectory { juce::File::getSpecialLocation (juce::File::userHomeDirectory) };
-    const auto startDirectory { jam::ParameterManager::getInstance()->getDefaultValueForSettings (jam::Format::toTag (Id::startDirectory), homeDirectory.getFullPathName()) };
+    const auto startDirectory { jam::ParameterManager::getInstance()->getDefaultValueForSettings (jam::String::toTag (Id::startDirectory), jam::String { homeDirectory.getFullPathName() }) };
 
-    return homeDirectory.getChildFile (startDirectory.startsWithChar (homePrefix) ? startDirectory.substring (1).trimCharactersAtStart (pathSeparators.data()) : startDirectory);
+    if (startDirectory.startsWith (homePrefix))
+    {
+        const auto trimmed { std::string_view { startDirectory }.substr (1) };
+        const auto firstNonSep { trimmed.find_first_not_of (pathSeparators) };
+        return homeDirectory.getChildFile (jam::String { firstNonSep == std::string_view::npos ? std::string_view {} : trimmed.substr (firstNonSep) }.toJuceString());
+    }
+
+    return homeDirectory.getChildFile (startDirectory.toJuceString());
 }
 
 void ShellIntegration::addShellScripts (const juce::File& directory)
@@ -37,10 +44,10 @@ void ShellIntegration::addShellScripts (const juce::File& directory)
         zshFolder.createDirectory();
         zshFolder.getChildFile (juce::String { zshEnvironmentFile.data() }).replaceWithData (zshEnvironment.data, static_cast<size_t> (zshEnvironment.size));
         zshFolder.getChildFile (juce::String { zshIntegrationFile.data() }).replaceWithData (zshIntegration.data, static_cast<size_t> (zshIntegration.size));
-        directory.getChildFile (files::bashIntegration).replaceWithData (bashIntegration.data, static_cast<size_t> (bashIntegration.size));
-        directory.getChildFile (files::powershellIntegration).replaceWithData (powershellIntegration.data, static_cast<size_t> (powershellIntegration.size));
+        directory.getChildFile (files::bashIntegration.toString().toJuceString()).replaceWithData (bashIntegration.data, static_cast<size_t> (bashIntegration.size));
+        directory.getChildFile (files::powershellIntegration.toString().toJuceString()).replaceWithData (powershellIntegration.data, static_cast<size_t> (powershellIntegration.size));
 
-        const auto commandFile { directory.getChildFile (files::shellCommand) };
+        const auto commandFile { directory.getChildFile (files::shellCommand.toString().toJuceString()) };
 
         commandFile.replaceWithData (shellCommand.data, static_cast<size_t> (shellCommand.size));
         commandFile.setExecutePermission (true);
@@ -50,23 +57,23 @@ void ShellIntegration::addShellScripts (const juce::File& directory)
 #if JUCE_WINDOWS
 juce::File ShellIntegration::getOrCreateCygwinPty (const juce::File& directory)
 {
-    static const juce::String cygwinPtyHash { CAST_CYGWIN_PTY_HASH };
+    static const jam::String cygwinPtyHash { CAST_CYGWIN_PTY_HASH };
 
-    const auto stamp { directory.getChildFile (files::cygwinPtyStamp) };
-    const auto isOffloaded { stamp.loadFileAsString().compare (cygwinPtyHash) == 0 };
+    const auto stamp { directory.getChildFile (files::cygwinPtyStamp.toString().toJuceString()) };
+    const auto isOffloaded { jam::String { stamp.loadFileAsString() }.compare (cygwinPtyHash) == 0 };
     juce::File cygwinPty;
 
     for (int resourceIndex { 0 }; resourceIndex < BinaryData::namedResourceListSize; ++resourceIndex)
     {
         const char* resourceName { BinaryData::namedResourceList[resourceIndex] };
 
-        if (juce::File::createFileWithoutCheckingPath (BinaryData::getNamedResourceOriginalFilename (resourceName)).hasFileExtension (files::archiveExtension))
+        if (juce::File::createFileWithoutCheckingPath (BinaryData::getNamedResourceOriginalFilename (resourceName)).hasFileExtension (files::archiveExtension.toString().toJuceString()))
             cygwinPty = getOrCreateCygwinPty (resourceName, directory, isOffloaded);
     }
 
     if (not isOffloaded and cygwinPty.exists())
     {
-        [[maybe_unused]] const bool isStamped { stamp.replaceWithText (cygwinPtyHash) };
+        [[maybe_unused]] const bool isStamped { stamp.replaceWithText (cygwinPtyHash.toJuceString()) };
         jassert (isStamped);
     }
 
@@ -91,13 +98,13 @@ juce::File ShellIntegration::getOrCreateCygwinPty (const char* resourceName, con
 }
 #endif
 
-juce::StringPairArray ShellIntegration::getShellEnvironment (const juce::String& shell, const juce::File& directory)
+juce::StringPairArray ShellIntegration::getShellEnvironment (std::string_view shell, const juce::File& directory)
 {
     static const auto shellEnvironments ([] {
-        jam::Function::Map<juce::String, jam::Function::pointerCapacity, juce::StringPairArray (const juce::File&)> shellEnvironments;
+        jam::Function::Map<jam::String, jam::Function::pointerCapacity, juce::StringPairArray (const juce::File&)> shellEnvironments;
 
         shellEnvironments.add ("zsh",
-            [] (const juce::String&, const juce::File& directory)
+            [] (const jam::String&, const juce::File& directory)
             {
                 juce::StringPairArray environment;
                 const auto parentZdotdir { juce::SystemStats::getEnvironmentVariable ("ZDOTDIR", {}) };
@@ -109,11 +116,11 @@ juce::StringPairArray ShellIntegration::getShellEnvironment (const juce::String&
                 return environment;
             });
         shellEnvironments.add ("bash",
-            [] (const juce::String&, const juce::File& directory)
+            [] (const jam::String&, const juce::File& directory)
             {
                 juce::StringPairArray environment;
 
-                environment.set ("ENV", directory.getChildFile (files::bashIntegration).getFullPathName());
+                environment.set ("ENV", directory.getChildFile (files::bashIntegration.toString().toJuceString()).getFullPathName());
                 environment.set ("EVE_BASH_INJECT", "1");
                 environment.set ("EVE_BASH_UNEXPORT_HISTFILE", "1");
                 return environment;
@@ -123,7 +130,7 @@ juce::StringPairArray ShellIntegration::getShellEnvironment (const juce::String&
 
     if (isShellIntegrated())
     {
-        const auto key { juce::File (shell).getFileNameWithoutExtension() };
+        const auto key { jam::String { juce::File (jam::String { shell }.toJuceString()).getFileNameWithoutExtension() } };
         auto environment { shellEnvironments.contains (key) ? shellEnvironments.get (key, directory) : juce::StringPairArray {} };
 
         environment.set ("CHERE_INVOKING", "1");
@@ -133,38 +140,38 @@ juce::StringPairArray ShellIntegration::getShellEnvironment (const juce::String&
     return {};
 }
 
-juce::String ShellIntegration::getShellArguments (const juce::String& shell, const juce::File& directory)
+jam::String ShellIntegration::getShellArguments (std::string_view shell, const juce::File& directory)
 {
     static const auto shellArguments ([] {
-        jam::Function::Map<juce::String, jam::Function::pointerCapacity, juce::String (const juce::File&)> shellArguments;
-        const auto getPowershellArguments { [] (const juce::String&, const juce::File& directory)
+        jam::Function::Map<jam::String, jam::Function::pointerCapacity, jam::String (const juce::File&)> shellArguments;
+        const auto getPowershellArguments { [] (const jam::String&, const juce::File& directory)
                                          {
-                                             return "-NoLogo -NoProfile -NoExit -Command \". '" + directory.getChildFile (files::powershellIntegration).getFullPathName() + "'\"";
+                                             return "-NoLogo -NoProfile -NoExit -Command \". '" + jam::String { directory.getChildFile (files::powershellIntegration.toString().toJuceString()).getFullPathName() } + "'\"";
                                          } };
 
-        shellArguments.add ("bash", [] (const juce::String&, const juce::File&) { return juce::String { "--posix" }; });
+        shellArguments.add ("bash", [] (const jam::String&, const juce::File&) { return jam::String { "--posix" }; });
         shellArguments.add ("powershell", getPowershellArguments);
         shellArguments.add ("pwsh", getPowershellArguments);
         return shellArguments;
     }());
 
-    const auto key { juce::File (shell).getFileNameWithoutExtension() };
+    const auto key { jam::String { juce::File (jam::String { shell }.toJuceString()).getFileNameWithoutExtension() } };
 
     if (isShellIntegrated() and shellArguments.contains (key)) return shellArguments.get (key, directory);
 
     return {};
 }
 
-void ShellIntegration::appendPath (std::string& output, const juce::String& shell, std::string_view path)
+void ShellIntegration::appendPath (jam::String& output, std::string_view shell, std::string_view path)
 {
     static constexpr std::string_view posixEscapedQuote { "'\\''" };
     static constexpr std::string_view powershellEscapedQuote { "''" };
 
     static const auto quotedPaths ([] {
-        jam::Function::Map<juce::String, jam::Function::pointerCapacity, void (std::string&, std::string_view)> quotedPaths;
-        const auto appendPowershellPath { [] (const juce::String&, std::string& output, std::string_view path)
+        jam::Function::Map<jam::String, jam::Function::pointerCapacity, void (jam::String&, std::string_view)> quotedPaths;
+        const auto appendPowershellPath { [] (const jam::String&, jam::String& output, std::string_view path)
                                           {
-                                              jam::Format::appendQuoted (output, path, static_cast<char> (Chars::singleQuote), powershellEscapedQuote);
+                                              jam::String::appendQuoted (output, path, static_cast<char> (Chars::singleQuote), powershellEscapedQuote);
                                           } };
 
         quotedPaths.add ("powershell", appendPowershellPath);
@@ -172,10 +179,10 @@ void ShellIntegration::appendPath (std::string& output, const juce::String& shel
         return quotedPaths;
     }());
 
-    const auto key { juce::File (shell).getFileNameWithoutExtension() };
+    const auto key { jam::String { juce::File (jam::String { shell }.toJuceString()).getFileNameWithoutExtension() } };
 
     if (quotedPaths.contains (key)) quotedPaths.get (key, output, path);
-    else jam::Format::appendQuoted (output, path, static_cast<char> (Chars::singleQuote), posixEscapedQuote);
+    else jam::String::appendQuoted (output, path, static_cast<char> (Chars::singleQuote), posixEscapedQuote);
 }
 
 bool ShellIntegration::hasControlByte (std::string_view path)

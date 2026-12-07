@@ -44,8 +44,8 @@ public:
      * @param environment       Variables that the shell receives in addition to the environment of the parent.
      * @return                  `true` when the record is complete. `false` when the platform TTY fails to open or the record times out.
      */
-    bool open (const jam::AsyncUpdater* context, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, const juce::String& shell,
-               const juce::String& args, const juce::String& workingDirectory,
+    bool open (const jam::AsyncUpdater* context, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, std::string_view shell,
+               std::string_view args, std::string_view workingDirectory,
                const juce::StringPairArray& environment) override;
 
     /** @brief Closes the platform TTY. */

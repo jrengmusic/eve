@@ -27,27 +27,27 @@ namespace files
  * resolved against the binary-data / asset search path at load time.
  */
 
-    extern const juce::String viewLayout;                ///< Virgin settings, seeded to eve/display.md.
-    extern const juce::String settingsLayout;            ///< Settings dialog layout.
-    extern const juce::String parametersLayout;          ///< Parameter descriptor tables.
-    extern const juce::String profileReport;             ///< Profile report, written on quit by a profile build.
-    extern const juce::String markdownSettingsDirectory; ///< User settings directory, relative to home.
-    extern const juce::String markdownSettingsFileName;  ///< User settings file name on disk.
-    extern const juce::String standaloneSettingsFileName;///< Standalone plugin state file name on disk.
-    extern const juce::String upNormal;                  ///< Up-button normal icon.
-    extern const juce::String upOver;                    ///< Up-button over icon.
-    extern const juce::String upDown;                    ///< Up-button down icon.
-    extern const juce::String downNormal;                ///< Down-button normal icon.
-    extern const juce::String downOver;                  ///< Down-button over icon.
-    extern const juce::String downDown;                  ///< Down-button down icon.
-    extern const juce::String shellIntegrationDirectory; ///< Shell hook folder, relative to the settings folder.
-    extern const juce::String zshEnvironment;            ///< zsh .zshenv that loads the EVE hooks.
-    extern const juce::String zshIntegration;            ///< zsh EVE hooks.
-    extern const juce::String bashIntegration;           ///< bash EVE hooks.
-    extern const juce::String powershellIntegration;     ///< PowerShell EVE hooks.
-    extern const juce::String shellCommand;              ///< Command that scripts run to reach EVE.
-    extern const juce::String cygwinPtyStamp;            ///< Hash stamp of the pty helper archive last unpacked.
-    extern const juce::String archiveExtension;          ///< Extension of the pty helper archive in the binary data.
+    extern const jam::Identifier viewLayout;                ///< Virgin settings, seeded to eve/display.md.
+    extern const jam::Identifier settingsLayout;            ///< Settings dialog layout.
+    extern const jam::Identifier parametersLayout;          ///< Parameter descriptor tables.
+    extern const jam::Identifier profileReport;             ///< Profile report, written on quit by a profile build.
+    extern const jam::Identifier markdownSettingsDirectory; ///< User settings directory, relative to home.
+    extern const jam::Identifier markdownSettingsFileName;  ///< User settings file name on disk.
+    extern const jam::Identifier standaloneSettingsFileName;///< Standalone plugin state file name on disk.
+    extern const jam::Identifier upNormal;                  ///< Up-button normal icon.
+    extern const jam::Identifier upOver;                    ///< Up-button over icon.
+    extern const jam::Identifier upDown;                    ///< Up-button down icon.
+    extern const jam::Identifier downNormal;                ///< Down-button normal icon.
+    extern const jam::Identifier downOver;                  ///< Down-button over icon.
+    extern const jam::Identifier downDown;                  ///< Down-button down icon.
+    extern const jam::Identifier shellIntegrationDirectory; ///< Shell hook folder, relative to the settings folder.
+    extern const jam::Identifier zshEnvironment;            ///< zsh .zshenv that loads the EVE hooks.
+    extern const jam::Identifier zshIntegration;            ///< zsh EVE hooks.
+    extern const jam::Identifier bashIntegration;           ///< bash EVE hooks.
+    extern const jam::Identifier powershellIntegration;     ///< PowerShell EVE hooks.
+    extern const jam::Identifier shellCommand;              ///< Command that scripts run to reach EVE.
+    extern const jam::Identifier cygwinPtyStamp;            ///< Hash stamp of the pty helper archive last unpacked.
+    extern const jam::Identifier archiveExtension;          ///< Extension of the pty helper archive in the binary data.
 
 /**______________________________END OF NAMESPACE______________________________*/
 }// namespace files

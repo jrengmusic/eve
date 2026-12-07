@@ -20,7 +20,7 @@ private:
     class MainWindow : public jam::Window
     {
     public:
-        MainWindow (std::unique_ptr<juce::Component> editor, const juce::String& name);
+        MainWindow (std::unique_ptr<juce::Component> editor, std::string_view name);
         ~MainWindow() override;
 
         void focusGained (FocusChangeType) override;
@@ -37,7 +37,7 @@ private:
     jam::SharedInstance<jam::Profiler> profiler { std::in_place, jam::Profiler::defaultCapacity };
 #endif
 
-    juce::PropertiesFile settings { jam::File::getOrCreateDirectory (juce::File::getSpecialLocation (juce::File::userHomeDirectory), files::markdownSettingsDirectory).getChildFile (files::standaloneSettingsFileName), juce::PropertiesFile::Options {} };
+    juce::PropertiesFile settings { jam::File::getOrCreateDirectory (juce::File::getSpecialLocation (juce::File::userHomeDirectory), files::markdownSettingsDirectory).getChildFile (files::standaloneSettingsFileName.toString().toJuceString()), juce::PropertiesFile::Options {} };
 
     std::unique_ptr<juce::AudioProcessor> processor;
     std::unique_ptr<MainWindow> mainWindow;

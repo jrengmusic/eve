@@ -2,7 +2,7 @@
 #include "EVEStandaloneApp.h"
 #include "EVETerminalProcessor.h"
 
-EVEStandaloneApp::MainWindow::MainWindow (std::unique_ptr<juce::Component> editor, const juce::String& name)
+EVEStandaloneApp::MainWindow::MainWindow (std::unique_ptr<juce::Component> editor, std::string_view name)
     : jam::Window (std::move (editor), name, false, true)
 {
     jassert (getEditor() != nullptr);
@@ -60,18 +60,18 @@ void EVEStandaloneApp::initialise (const juce::String&)
 
     juce::MemoryBlock state;
 
-    if (state.fromBase64Encoding (settings.getValue (Id::pluginState)) and state.getSize() > 0)
+    if (state.fromBase64Encoding (settings.getValue (Id::pluginState.toString().toJuceString())) and state.getSize() > 0)
         processor->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
 
     processor->prepareToPlay (processor->getSampleRate(), processor->getBlockSize());
-    mainWindow = std::make_unique<MainWindow> (std::unique_ptr<juce::Component> (processor->createEditorAndMakeActive()), getApplicationName());
+    mainWindow = std::make_unique<MainWindow> (std::unique_ptr<juce::Component> (processor->createEditorAndMakeActive()), jam::String { getApplicationName() });
 }
 
 void EVEStandaloneApp::systemRequestedQuit()
 {
     juce::MemoryBlock state;
     processor->getStateInformation (state);
-    settings.setValue (Id::pluginState, state.toBase64Encoding());
+    settings.setValue (Id::pluginState.toString().toJuceString(), state.toBase64Encoding());
     quit();
 }
 
@@ -87,7 +87,7 @@ void EVEStandaloneApp::shutdown()
     }
 #if JAM_USING_PROFILER
     profiler->drain();
-    profiler->writeSamples (EVETerminalProcessor::getManifestFile(), jam::Format::toType (juce::Identifier { ProjectInfo::projectName }));
+    profiler->writeSamples (EVETerminalProcessor::getManifestFile(), jam::Identifier::toType (jam::Identifier { ProjectInfo::projectName }));
 #endif
 }
 

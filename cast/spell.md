@@ -25,7 +25,7 @@
 | @Identifiers       | ../Source/generated/Identifiers.h   |          |
 | @IdentifiersSource | ../Source/generated/Identifiers.cpp |          |
 | @Generated         | ../Source/generated/Generated.h     |          |
-| @bimapIdentifier   | jam::Bimap<int, juce::Identifier>   |          |
+| @bimapIdentifier   | jam::Bimap<int, jam::Identifier>    |          |
 +--------------------+-------------------------------------+----------+
 
 ## headers
@@ -134,7 +134,7 @@
 |                                                              |                           | - [description]: Command-id to command-name map. |                    |
 |                                                              |                           | - base: @bimapIdentifier                         |                    |
 |                                                              |                           | - keyType: int                                   |                    |
-|                                                              |                           | - valueType: juce::Identifier                    |                    |
+|                                                              |                           | - valueType: jam::Identifier                     |                    |
 |                                                              |                           | > > > - [list]: @code:identifier-entry           |                    |
 |                                                              |                           | > > - [list]: @code:enum-entry                   |                    |
 +--------------------------------------------------------------+---------------------------+--------------------------------------------------+--------------------+
