@@ -74,7 +74,7 @@ juce::File ShellIntegration::getOrCreateCygwinPty (const juce::File& directory)
     if (not isOffloaded and cygwinPty.exists())
     {
         [[maybe_unused]] const bool isStamped { stamp.replaceWithText (cygwinPtyHash.toJuceString()) };
-        jassert (isStamped);
+        assert (isStamped and "ShellIntegration::getOrCreateCygwinPty: the directory is stamped");
     }
 
     return cygwinPty;
@@ -92,7 +92,7 @@ juce::File ShellIntegration::getOrCreateCygwinPty (const char* resourceName, con
         return cygwinPty;
 
     const auto unpacked { zip.uncompressTo (directory, true) };
-    jassert (unpacked.wasOk());
+    assert (unpacked.wasOk() and "ShellIntegration::getOrCreateCygwinPty: the resource unpacks");
 
     return unpacked.wasOk() ? cygwinPty : juce::File {};
 }

@@ -54,7 +54,6 @@ namespace Id
     const jam::Identifier imagePreviewComponent { "imagePreviewComponent" };
     const jam::Identifier profiler              { "profiler" };
     const jam::Identifier runtime               { "runtime" };
-    const jam::Identifier selector              { "selector" };
     const jam::Identifier shell                 { "shell" };
     const jam::Identifier shellIntegration      { "shellIntegration" };
     const jam::Identifier msysRuntime           { "msysRuntime" };

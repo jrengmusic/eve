@@ -3,9 +3,9 @@
 #include "EVETerminalProcessor.h"
 
 EVEStandaloneApp::MainWindow::MainWindow (std::unique_ptr<juce::Component> editor, std::string_view name)
-    : jam::Window (std::move (editor), name, false, true)
+    : jam::Window (std::make_unique<jam::JuceComponent> (std::move (editor)), name, false, true)
 {
-    jassert (getEditor() != nullptr);
+    assert (getEditor() != nullptr and "EVEStandaloneApp::MainWindow::MainWindow: the window holds the editor");
 
     setVisible (true);
 }
@@ -19,8 +19,7 @@ EVEStandaloneApp::MainWindow::~MainWindow()
 
 void EVEStandaloneApp::MainWindow::focusGained (FocusChangeType)
 {
-    if (auto* editor { getEditor() })
-        editor->grabKeyboardFocus();
+    getContentComponent()->grabKeyboardFocus();
 }
 
 void EVEStandaloneApp::MainWindow::resizeStart()
@@ -35,7 +34,7 @@ void EVEStandaloneApp::MainWindow::resizeEnd()
 
 juce::AudioProcessorEditor* EVEStandaloneApp::MainWindow::getEditor() const noexcept
 {
-    return dynamic_cast<juce::AudioProcessorEditor*> (getContentComponent());
+    return dynamic_cast<juce::AudioProcessorEditor*> (&static_cast<jam::JuceComponent*> (getContentComponent())->getContent());
 }
 
 const juce::String EVEStandaloneApp::getApplicationName() { return ProjectInfo::projectName; }

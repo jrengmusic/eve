@@ -316,19 +316,18 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 |              |                       | transient control, oversampling, FIR, noise generation,      |
 |              |                       | spectrum analysis                                            |
 +--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_gui               | GUI foundation — Window, Modal, Glass                        |
+| @user-module | jam_gui               | GUI foundation — Component, Window, widgets and style        |
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_graphics          | Graphics utilities, blur, shadows, colours, fonts, mesh      |
 +--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_animation         | Foundation animation classes (Animator, AnimationBase,       |
+| @user-module | jam_animation         | Foundation animation classes (AnimationBase,                 |
 |              |                       | AnimationScrollingText)                                      |
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_freetype          | Vendored FreeType font rasterization library                 |
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_vulkan            | Vulkan rendering backend                                     |
 +--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_style             | JAM Style — LookAndFeel base + ColourScheme-backed colour    |
-|              |                       | registry                                                     |
+| @user-module | jam_style             | JAM Style — colour, font, icon and metric ids                |
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_markdown          | Clean-room native CommonMark + GFM markdown parsing and      |
 |              |                       | rendering                                                    |

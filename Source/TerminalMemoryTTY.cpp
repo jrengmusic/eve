@@ -16,17 +16,17 @@ bool TerminalMemoryTTY::open (const jam::AsyncUpdater*, double maximumPeriodMill
                               std::string_view args, std::string_view workingDirectory,
                               const juce::StringPairArray& environment)
 {
-    jassert (onBytesReady != nullptr);
+    assert (onBytesReady != nullptr and "TerminalMemoryTTY::open: the bytes callback is set");
 
     if (isOpen()) return true;
 
     tty->onBytesReady = [this] (int) { triggerAsyncUpdate(); };
 
     const auto isOpen { tty->open (getContext(), maximumPeriodMilliseconds, dims, shell, args, workingDirectory, environment) };
-    jassert (isOpen);
+    assert (isOpen and "TerminalMemoryTTY::open: the platform TTY opens");
 
     const auto isRecorded { isOpen and recorded.wait (recordTimeoutMs) };
-    jassert (isRecorded);
+    assert (isRecorded and "TerminalMemoryTTY::open: the record completes");
 
     if (isRecorded)
     {
@@ -65,7 +65,7 @@ int TerminalMemoryTTY::read (char* buf, int maxBytes)
 
     fixture.applyPendingData ([buf, maxBytes, &result] (const char* data, int size)
     {
-        result = juce::jmin (size, maxBytes);
+        result = jam::Math::min (size, maxBytes);
         std::memcpy (buf, data, static_cast<size_t> (result));
 
         return result;
@@ -99,7 +99,7 @@ void TerminalMemoryTTY::handleAsyncUpdate()
 
     while (bytesRead > 0)
     {
-        jassert (fixture.getFreeSpace() > 0);
+        assert (fixture.getFreeSpace() > 0 and "TerminalMemoryTTY::handleAsyncUpdate: the fixture has free space");
         bytesRead = tty->read (fixture);
     }
 

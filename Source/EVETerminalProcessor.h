@@ -4,7 +4,7 @@
 
 /**
  * @class EVETerminalProcessor
- * @brief Terminal chain of the plugin. It decodes the TTY output into the rows of a `jam::TerminalBuffer` and publishes them through a `jam::TerminalSwap`.
+ * @brief Terminal chain of the plugin. It decodes the TTY output into the rows of a `jam::TerminalBuffer` and publishes them through a `jam::Swap`.
  *
  * `process()` runs the `jam::TerminalProcessor`. The processor decodes the TTY output into the rows of the buffer.
  * `writePendingData()` moves the history rows of the buffer and the image records of the processor into the swap.
@@ -124,7 +124,7 @@ public:
      *
      * @param image  Number of the image record that holds the text.
      */
-    void copyToClipboard (juce::int64 image);
+    void copyToClipboard (int64_t image);
 
     /**
      * @brief Types an open command with a file path into the shell, then submits the line.
@@ -156,6 +156,7 @@ public:
 
     jam::ViewManager::Getters
         userInterfaceGetters;///< Getters for the view. The constructor adds the text editor getter and a `imagePreviewComponent` getter. The `imagePreviewComponent` getter, keyed by `images`, gives the swap and the Model. The text editor getter, keyed by `winsize`, flushes the Model lane, triggers the async update when synchronized output is off, gives the swap, the live slots and the Model, and runs setPendingInput().
+    jam::TerminalProcessor::Getters terminalGetters;
     jam::ViewManager::Events
         chainEvents;///< Events of the chain. The outer key is the event name, and the inner key is the event ID. The constructor adds the `write` event under `terminalInput`. It passes its bytes to `addInput()`.
 
@@ -230,7 +231,7 @@ private:
      * Each event of the list below stores its value through the `jam::Parameter<int64_t>` of its row, with `store()`. The events are
      * `previewBox`, `outputBlock`, `scrollingRegion`, `pen`, `savedPenNormal`, `savedPenAlternate`, `keyboardModesNormal`,
      * `keyboardModesAlternate`, `syncStart`, `firstLine`, `endLine`, `closedLine`, `lineIndex`, `firstImage`, `endImage` and `imageIndex`.
-     * Each id must name an int64 row of the `terminal` tree (jassert).
+     * Each id must name an int64 row of the `terminal` tree (assert).
      */
     void registerImageEvents();
 
@@ -384,14 +385,14 @@ private:
     jam::ByteFIFO finderRequests;
     jam::ByteFIFO gridEvents;///< @brief Carries the grid events from handleAsyncUpdate() to setGridEvents().
     jam::ByteFIFO images;///< Lane of the image records from the decoder to the swap. The decoder writes it, and writePendingData() consumes it through the swap.
-    juce::AbstractFifo liveSlots { jam::TerminalSwap::numLiveSlots };///< Lane of the live slots. The decoder fills a slot through the swap, and the text editor getter hands the lane to the reader, which takes a ready slot.
+    jam::FIFO liveSlots { jam::Swap::numLiveSlots };///< Lane of the live slots. The decoder fills a slot through the swap, and the text editor getter hands the lane to the reader, which takes a ready slot.
     const std::array<jam::Identifier, 2> gridEventTypes { Id::gridStart, Id::removedGridStart };    ///< The two identifiers select the list update of each index. The position of each identifier is the index that its event writes to `gridEvents`. Index 0 appends a grid start. Index 1 removes the grid start at a line.
     jam::TerminalProcessor
         terminalProcessor;///< Decoder of the TTY output into the rows of `terminalBuffer`.
 
     jam::TerminalBuffer
         terminalBuffer;///< Row grid that the terminal processor writes. `writePendingData()` moves its history rows to the swap.
-    jam::TerminalSwap swap;///< Store of the history lines and the live area. The view reads it.
+    jam::Swap swap;///< Store of the history lines and the live area. The view reads it.
     jam::VirtualDevice device {
         jam::VirtualDeviceType::virtualDeviceTypeName,
         jam::VirtualDeviceType::virtualDeviceTypeName

@@ -16,7 +16,7 @@ navigate the filesystem with column lists, OPEN and the FuzzyFinder
 content always intact, full history always reachable.
 
 **Mental model (binding):** EVE is a JUCE application, NOT a terminal. Every widget
-is a `juce::Component`; all state belongs to `jam::Model`-family state (scalar/mode)
+is a `jam::Component`; all state belongs to `jam::Model`-family state (scalar/mode)
 and the Document SSOT (content). The terminal is one Component — the center core —
 among ours.
 
@@ -36,7 +36,7 @@ among ours.
    terminal emulation; View Components are dumb, paint-only, own nothing.
 2. **Host-plugin threads** — the clock's tick reads and writes the PTY and
    decodes the bytes into the engine rows; the message thread lays out and
-   paints. Lock-free FIFOs (`juce::AbstractFifo`) join them. EVE starts no
+   paints. Lock-free FIFOs (`jam::FIFO`) join them. EVE starts no
    thread. The clock and the history writer run on the serial event contexts
    of `jam::AsyncUpdater`: a serial GCD queue on macOS, a pool of one thread
    on Windows (`jam_AsyncUpdater.cpp:11-34`). ARCHITECT: *"why cant we use AUDIO thread as the
@@ -194,8 +194,8 @@ among ours.
     input and the end of the stream (`pty.cc:625`, `:636`, `:642-646`). The
     pass then reads the rest of the pty pipe in one read. The handle comes
     from the runtime's `_get_osfhandle` (`cygwin.din:144`,
-    `syscalls.cc:3256-3258`). The read is `jam::TerminalFIFO::read`
-    (`jam_TerminalFIFO_windows.cpp:50-72`). The seam beyond EVE's control is
+    `syscalls.cc:3256-3258`). The read is `jam::ByteFIFO::read`
+    (`jam_ByteFIFO_windows.cpp:47-69`). The seam beyond EVE's control is
     the shell program's own write. It writes 256 bytes per piece, and each
     piece has a pipe query, a write and the output mutex (`pty.cc:3418`,
     `:3448-3450`, `:1236`). Discard mode: under `FLUSHO`, the runtime read of
@@ -288,7 +288,7 @@ among ours.
       through the `images` lane into the record, with the image's encoding
       (format, pixel size, compression). The lane also carries the text of an
       OSC 52 write and the record of an OSC 8 link.
-    - Lanes (each `jam::TerminalFIFO`, one writer, one reader): `input`
+    - Lanes (each `jam::ByteFIFO`, one writer, one reader): `input`
       (message thread → tick), `images` (tick → the record writer), `commands`
       (tick → message thread).
     - Third-party images: ARCHITECT *"if any application use Sixel, Kitty,
@@ -316,7 +316,7 @@ The tick decodes each report into metadata or a Model row. The dispatch tables a
 | OSC 0, OSC 2 | The `title` row takes the text. |
 | OSC 7 | The `cwd` row takes the raw `file://` URI of the report, without decoding. |
 | OSC 8 | A link record goes through the `images` lane. A click writes the `url` row and invokes the `openFile` command. |
-| OSC 11 `?` | The reply gives the `background` row as `rgb:`. The view writes that row (`EVEView::lookAndFeelChanged`). |
+| OSC 11 `?` | The reply gives the `background` row as `rgb:`. The view writes that row (`EVEView::styleSheetChanged`). |
 | OSC 52 | A write of selection `c` goes to the record, and the `clipboard` row names it. A query (`?`) is not handled. |
 | OSC 133 A | The `numPrompts` row counts up. |
 | OSC 133 C | The `isRecording` row turns on. The `foregroundProcess` row takes the first word of the command line. |
@@ -337,8 +337,8 @@ always UNIDIRECTIONAL, always SSOT, no copy, no shadow state"*.
   The host then reads the state.
 - **The host to EVE.** `setStateInformation` takes a complete state. The `terminal` child
   updates the live terminal rows (`EVETerminalProcessor::setState`). Under END, EVE's tree is
-  attached to END's tree. EVE writes an `id` row on its model root (one `jam::UUID`). The
-  ENAX rule `server` connects EVE's member `connection` (`jam::ValueTreeConnection`, one
+  attached to END's tree. EVE writes a `uuid` row on its model root (one `jam::UUID`). The
+  ENAX rule `server` connects EVE's member `connection` (`jam::ModelConnection`, one
   `juce::ValueTreeSynchroniser`) on the model tree. The connection listens to `model.state`,
   so it follows the root that `setStateInformation` installs (`valueTreeRedirected`). END
   writes `cwd`, `focus`, `width`, `height`, `mode` and an empty `markdownFile` on the
@@ -406,7 +406,7 @@ layout event only).
    session lifetime. Alternate screen: app-owned, redrawn by the app per VT contract
    (`PLAN-Grand-Scheme.md` §1 boundary).
 3. **Scrollback:** block-resident in memory, bounded on disk by
-   `HISTORY_CAPACITY`. The processor owns the record, `jam::TerminalSwap`, so
+   `HISTORY_CAPACITY`. The processor owns the record, `jam::Swap`, so
    the record outlives the view. ARCHITECT: *"TextEditor INDEED hold the
    history but already materialised on demand. that's exactly the design. but
    the document SSOT outlives the widget."*
@@ -414,7 +414,7 @@ layout event only).
      JUCE pattern, API verbatim? within the adherence into our CONTRACT?"*
      The ring of `jam::TerminalBuffer` carries the history rows. The writer
      drains them and writes each row once to the swap's index and segment
-     files (`jam_TerminalSwap.cpp:78-115`, `:117-140`). The vblank getter
+    files (`jam_document/document/jam_Swap.cpp`). The vblank getter
      posts the writer to the processor's own serial context, in every host.
      The getter skips the post while the `syncOutput` row is on. ARCHITECT:
      *"why vblank must be branched? vblank at all build contract are exactly
@@ -429,7 +429,7 @@ layout event only).
      faithfully. our rendering layer is COMPLETELY decoupled. audio architecture
      discipline always lock free on terminal (audio thread)"*.
    - The swap keeps the last `HISTORY_CAPACITY` lines. It deletes the index
-     and segment files of older lines (`jam_TerminalSwap.cpp:191-204`).
+    and segment files of older lines (`jam_document/document/jam_Swap.cpp`).
    - `[AMENDED 2026-11-19]` This block supersedes the item above. ARCHITECT:
      *"history cap stands, 10k, means 10k line. if incoming data still
      appending, drop oldest. first in first out. i dont understand why we need
@@ -437,41 +437,41 @@ layout event only).
      instance then. @carol/MANIFESTO.md 0 rules applied, SSOT, complete AST
      built once cached, memoized, state update is not mutation"*; on the image
      record, *"Images too"*; `/go` on `PLAN-swap-one-file.md`.
-     - One swap has one memory-mapped file (`jam::TerminalSwapFile`). The file
+     - One swap has one memory-mapped file (`jam::SwapFile`). The file
        grows only at its tail, in extents. Each extent is mapped once and stays
-       mapped until the swap ends (`TerminalSwapFile::addExtent`).
+       mapped until the swap ends (`SwapFile::addExtent`).
      - The history lines are records of a ring over extents
-       (`jam::TerminalRecordRing`). The swap stores two lines for each line
+       (`jam::RecordRing`). The swap stores two lines for each line
        that it keeps (`storedLinesPerKeptLine`): readers see `capacity` lines,
        and a held read can still cover one more capacity. The index is a ring
        of `2 × capacity` entries (extent, offset). The ring holds at least
        `2 × capacity` records of the row bound,
-       `TerminalBuffer::getNumRowBytes()` (`TerminalSwap::addLineExtent`,
+       `TerminalBuffer::getNumRowBytes()` (`Swap::addLineExtent`,
        `getNumStoredLines`). The writer drops the oldest line first
-       (`TerminalSwap::writeLine`). Measured with an index of `capacity`
+       (`Swap::writeLine`). Measured with an index of `capacity`
        entries: the held line sat a median of 9,744 lines behind the end line,
        and the writer moved one 256-line block per view job. ARCHITECT, on
        the stages beyond EVE: *"we never choke them, we also never let them
        starve. no yield, no wait"*.
      - A resize that raises the row bound adds one extent. The extent holds at
        least the records that the ring already has, so the number of extents
-       grows with the logarithm of the bound (`TerminalSwap::addLineExtent`).
+       grows with the logarithm of the bound (`Swap::addLineExtent`).
        No stored line moves. The row ring keeps its ready history rows through
        a resize (`TerminalBuffer::prepare`). Thus history survives SIGWINCH.
      - A capacity change makes a new index and a new line ring, and empties the
-       history (`TerminalSwap::setCapacity`).
+       history (`Swap::setCapacity`).
      - Each live slot records the extent that holds its frame
-       (`TerminalSwap::slotExtents`). `prepare` adds a live extent only when
+       (`Swap::slotExtents`). `prepare` adds a live extent only when
        the slot size grows, of at least twice the current extent. It drops no
        ready slot, so no slot changes while the live job reads it
-       (`TerminalSwap::prepare`, `applyToLiveData`).
+       (`Swap::prepare`, `applyToLiveData`).
      - The image bytes go into image extents. An extent is reused when every
        image in it is released or owned by a line before the first line, and
-       no image in it is held (`TerminalImageRecord::getOrCreateImageExtent`,
+       no image in it is held (`ImageRecord::getOrCreateImageExtent`,
        `isExtentReusable`, `isReusable`). The first line of this rule is the
        lower of the first line and `heldLine`. The image index is a ring of
        entries that doubles when it is full
-       (`TerminalImageRecord::addIndexExtent`).
+       (`ImageRecord::addIndexExtent`).
      - The TextEditor publishes the first image of its image boxes as the
        terminal Model row `heldImage` (`parameters.md`), through a
        `juce::Value` on the message thread (`TextEditor::setImageBounds`,
@@ -489,7 +489,7 @@ layout event only).
        (`TextEditor::HistoryJob`). The writer reads the raw atomic
        (`EVETerminalProcessor::writePendingData`). It reuses no byte of that
        line or of a later line. The rows that do not fit stay in the row ring
-       (`TerminalSwap::getNumFreeLines`, `TerminalBuffer::read (int)`).
+       (`Swap::getNumFreeLines`, `TerminalBuffer::read (int)`).
        ARCHITECT: *"can be as mode parameter no? message thread still use
        Value, other thread can use raw atomic. event driven always. no manual
        state management. it's state update"*; *"Model parameter"*.
@@ -501,23 +501,23 @@ layout event only).
          job then loads the drop boundary (`firstLine`, `firstImage`) before
          each read. The writer stores the new boundary first, then loads the
          hold, before it overwrites a byte. Every store and load of this pair
-         is `seq_cst` (`Parameter::store`, `TerminalSwap::setStoredLine`,
+         is `seq_cst` (`Parameter::store`, `Swap::setStoredLine`,
          `writeNextLine`, `applyToLineData`).
        - Lines. The writer takes one row at a time (`TerminalBuffer::read (1)`).
          When the hold lies below the new `storedLine`, the row stays in the
-         row ring (`TerminalSwap::writeNextLine`).
+         row ring (`Swap::writeNextLine`).
        - Images. The image bytes are records of a second
-         `TerminalRecordRing`. `firstImage` is the one drop boundary for the
+         `RecordRing`. `firstImage` is the one drop boundary for the
          bytes and the index. Before the record overwrites bytes, it drops
          every image up to the last image whose bytes start in the way, when
          all of them are reusable. On a hold conflict, it restores the
          boundary and places the image at the start of a new extent
-         (`TerminalImageRecord::setImageStart`, `addImageExtent`,
-         `TerminalRecordRing::setNextExtentStart`). A hold below `firstImage`
+         (`ImageRecord::setImageStart`, `addImageExtent`,
+         `RecordRing::setNextExtentStart`). A hold below `firstImage`
          protects nothing.
        - Extents. A capacity change keeps the line ring. It keeps the index
          extent when that extent holds `2 × capacity` entries, else it adds one
-         of at least twice the entries (`TerminalSwap::setCapacity`). Every
+         of at least twice the entries (`Swap::setCapacity`). Every
          extent source at least doubles its bytes, so the count of extents is
          bounded.
        - Thread. `EVETerminalProcessor::prepare()` and `clearHistory()` run on
@@ -564,7 +564,7 @@ layout event only).
          `apply` stays on lane drains and operations (`applyPendingData`,
          `applyBytes`, `applyWinsize`).
    - The TextEditor is the receiver. A job builds each history block of the swap
-     (`TerminalSwap::linesPerBlock` lines each) off the message thread, from the tail
+     (`Swap::linesPerBlock` lines each) off the message thread, from the tail
      block to the head block. A job builds a resident block again when its line count,
      its open end or its file links changed (`TextEditor::addBlocks`). On the message
      thread, `TextEditor::setNextBlock` lays out at most one block in each step. A
@@ -760,7 +760,7 @@ preview widget FOR code with monospace, StyleTerminal."*; *"IF you can ensure, t
 rendering ALWAYS INSTANT, never block message thread"*; *"text is text, layout is layout,
 everything IS IDENTICAL, SSOT. the only difference is: LookAndFeel."*
 - Every document reaches the `TextEditor` through `setDocuments`, as documents of at
-  most `TerminalSwap::linesPerBlock` lines. The preview `ParseJob` builds them off the
+  most `Swap::linesPerBlock` lines. The preview `ParseJob` builds them off the
   message thread.
 - The preview shows the content on top and the metadata under it
   (`FilePreviewComponent`).
@@ -859,11 +859,11 @@ behaviour must be identical. we only swap the Component"*.
   macOS a system face takes its glyph outline from CoreText, on the screen and in a
   PDF. ARCHITECT: *"we delegate what native OS supplies"*)
 - `ligatures` (`display` table, bool, default true) switches the ligature glyphs
-  of the mono font (`Source/layout/default-eve.md`, `jam::StyleManager`).
+  of the mono font (`Source/layout/default-eve.md`, `jam::StyleSheet`).
 - `--kerning` (custom property of the `mono` `@font-face` rule in
   `Source/layout/style.css`) adds the font height times the factor to the
-  mono cell width (`StyleCustom::setMonoFont`).
-- Both rows hot reload: the new look and feel reaches `TextEditor::lookAndFeelChanged`,
+  mono cell width (`StyleSheet::setMonoFont`).
+- Both rows hot reload: the new style reaches `TextEditor::styleSheetChanged`,
   which lays the view out again.
 - Parse error at launch: EVE starts with defaults and shows the validation message in
   `EVEView::messageOverlay`; never fails to launch
@@ -874,7 +874,7 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
 `jam::Document` of `Id::line` elements, each carrying `Id::cells`.
 - **Ownership:** `EVETerminalProcessor` owns the decoder
   (`jam::TerminalProcessor`), the row ring (`jam::TerminalBuffer`) and the
-  record (`jam::TerminalSwap`). ARCHITECT: *"GUI is ephemeral … gui only
+  record (`jam::Swap`). ARCHITECT: *"GUI is ephemeral … gui only
   materialisation, on demand"*.
 - **Rows:** a row's atom count is its content end. A scrolled line enters the
   ring empty; nothing clears a full row width.
@@ -972,25 +972,25 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
     *"Both (Recommended)"*.
   - **Column reflow.** A column grid in history reflows at the TextEditor width
     (the column reflow plan, done and deleted, END `carol/SPRINT-LOG.md:186`). ARCHITECT: *"no hardcode about ls nor eza"*.
-- **Record:** `TerminalSwap` writes each history row once to its index and
-  segment files (`jam_TerminalSwap.cpp:78-115`). It writes the live frame to a
-  two-slot live file through a FIFO (`:50-71`). `jam::TerminalHistory` reads
+- **Record:** `Swap` writes each history row once to its index and
+  segment files (`jam_document/document/jam_Swap.cpp`). It writes the live frame to a
+  two-slot live file through a FIFO (`:50-71`). `jam::History` reads
   both stores into the documents of the TextEditor
-  (`jam_TerminalHistory.cpp:92-115`, `:305-319`). `prepare` starts a
+  (`jam_document/document/jam_History.cpp:109-128`, `:314`). `prepare` starts a
   new live file and drops a ready slot of the old one (`:25-37`).
   `[AMENDED 2026-11-19]` This item supersedes the record item above. The swap
   writes each history row once, as a record of the line ring in the one swap
-  file, with one index entry (`TerminalSwap::writeLine`). The live frame goes
+  file, with one index entry (`Swap::writeLine`). The live frame goes
   to the two slots of the live extent through a FIFO
-  (`TerminalSwap::setLiveLines`). `jam::TerminalHistory` reads each line in
-  place through `TerminalSwap::applyToLineData`. `prepare` keeps the live
+  (`Swap::setLiveLines`). `jam::History` reads each line in
+  place through `Swap::setLineData`. `prepare` keeps the live
   extent when the slot size does not grow, and drops a ready slot
-  (`jam_TerminalSwap.cpp:8-23`). Rulings: Feature 2, item 3, block
+  (`jam_document/document/jam_Swap.cpp`). Rulings: Feature 2, item 3, block
   `[AMENDED 2026-11-19]`.
 - **Pull:** on each vblank of its display (`juce::VBlankAttachment`), the
   TextEditor calls the view getter. The getter flushes the terminal Model and
   gives the swap. The TextEditor installs each finished history block job
-  (`TerminalSwap::linesPerBlock` lines each) and the finished live block job, then
+  (`Swap::linesPerBlock` lines each) and the finished live block job, then
   sets the content size, then scrolls to the tail in terminal mode when the view sat
   at the tail before the update (`TextEditor::addBlocks`). Then
   `TextEditor::setNextBlock` lays out at most one more block.
@@ -1052,7 +1052,7 @@ terminal state machine … factually raw bytes test beats all terminal in
 comparison"*.
 
 - **Schema.** `Source/layout/parameters.md`, table `## model` (`:14-148`), columns
-  `id`, `type`, `max`, `default`, `runtime`, `description`. `jam::ModelLayout` (jam_plugin_bootstrap) reads it,
+  `id`, `type`, `max`, `default`, `runtime`, `description`. `jam::ModelLayout` (jam_data_structures) reads it,
   the sibling of `jam::ParameterLayout` for `parameters.md`.
 - **Rows.** `applicationCursor`, `bracketedPaste`, `mouseTracking`, `cursorShape`,
   `keyboardFlags`, `mouseSgr`, `cursorVisible`, `alternateScreen`, `isRecording`,
@@ -1160,13 +1160,13 @@ later sprints implement it.
 Under END, END's prefix layer takes `o` for OPEN. The hosted EVE drops its own `open` row.
 
 The default keys belong to the command's state owner. The text editor commands
-and their keys, modes and layers are jam tables (`jam/cast/terminal.md`); zoom and
-settings are the plugin editor's (`jam/cast/plugin_bootstrap.md`). The first key
+and their keys, modes and layers are jam tables (`jam/cast/gui.md`); zoom is
+EVE's (`map::CommandId`). The first key
 of a Copy or Paste cell is macOS, the second Windows, so `ctrl+c` still sends
 `\x03`. Paste sends the clipboard to the shell, wrapped in the bracketed-paste
-markers while the shell sets DEC 2004 (`TextEditor::applyPaste`). A row of
+markers while the shell sets DEC 2004 (`TextEditor::setPaste`). A row of
 `display.md`'s `keys` table replaces every default row of its command name
-(`PluginEditor::addCommands`). A value of one or two characters is matched by text
+(`EVEView::addCommands`). A value of one or two characters is matched by text
 character and is case-sensitive; a two-character cell (`gg`) is a sequence. A JUCE
 key description (`ctrl+u`, `escape`) names a non-printing key. `display.md` hot-reloads
 the keys. The prefix key (`` ` ``) enters the prefix layer, and `]` there enters
@@ -1174,9 +1174,9 @@ NORMAL from TERMINAL; `` ` `` pressed twice types `` ` `` in the shell. Any othe
 in the layer is dropped. `sequenceTimeout` (jam default 1000 ms; a `keys` row
 overrides it) ends a sequence or a layer. Under END, END's own prefix layer and
 `normal` command drive NORMAL through EVE's `mode` Model row, and the hosted
-EVE drops its own `prefix`, `normal` and `open` rows (`jam_ENAXClientExtensions.cpp`).
+EVE drops its own `prefix`, `normal` and `open` rows (`EVEView::getViewDefaultKeys`).
 END also tells EVE its keyboard focus through the `focus` Model row; EVE takes
-keyboard focus when it turns on and gives it up when it turns off
+keyboard focus when it turns on, and closes an open finder when it turns off
 (`EVEView::registerTerminalEvents`). `commandManager` is EVE's, not `jam::PluginEditor`'s, and
 zoom and size are EVE's contract: `zoom`, `width` and `height` are Model rows, `resized` writes no
 row, and `resizeEnd` writes `width` and `height` at the final stop. A host sets `width` and `height`,
@@ -1207,9 +1207,9 @@ dark values of its base block. A validation or column error goes to
 `EVEView::messageOverlay`, the default stays, and nothing asserts on the disk file.
 
 **ANSI colours.** The cast table `AnsiColours` (`jam/cast/terminal.md`) gives the default
-of all 256 indexes (`map::defaultAnsiColours`). `jam::StyleTerminal` tells these defaults
-to the LookAndFeel as indexed colour ids. The `.appearance` block of `Source/layout/style.css`
-(`:74-90`) then overrides indexes 0–16 with the keys `--Ansi--colour0ColourId` to
+of all 256 indexes (`map::defaultAnsiColours`). `jam::StyleTerminal::registerStyle` sets these defaults
+on the `jam::StyleSheet` as indexed colour ids. The `.appearance` block of `Source/layout/style.css`
+(`:79-95`) then overrides indexes 0–16 with the keys `--Ansi--colour0ColourId` to
 `--Ansi--colour16ColourId`. The other indexes keep the defaults.
 Index 16 is blank: alpha 0, so a cell with that background fills nothing, and a glyph
 with that foreground takes the default text colour. An application asks for a

@@ -23,6 +23,7 @@ class EVEView
     , public juce::ComponentBoundsConstrainer
     , public juce::FileDragAndDropTarget
     , public juce::ApplicationCommandTarget
+    , private jam::KeyListener
     , private juce::Timer
 {
 public:
@@ -39,9 +40,6 @@ public:
 
     ~EVEView() override;
 
-    /** @brief Paints the transition over the children. @param g Graphics context to paint into. */
-    void paintOverChildren (juce::Graphics& g) override;
-
     /**
      * @brief Lays out the view.
      *
@@ -50,7 +48,7 @@ public:
     void resized() override;
 
     /** @brief Runs the base class, then writes the background colour of the window to the `background` row of the terminal tree. */
-    void lookAndFeelChanged() override;
+    void styleSheetChanged() override;
 
     /** @brief Applies the appearance of the model to the view and to the ephemeral styles, then runs the base class. */
     void setAppearance() override;
@@ -77,12 +75,6 @@ public:
 
 private:
     /**
-     * @brief Gives the keyboard focus to the default component of the editor.
-     * @param cause  Not used.
-     */
-    void focusGained (FocusChangeType cause) override;
-
-    /**
      * @brief Grabs the keyboard focus when the view is showing and the `focus` row of the terminal tree is true.
      *
      * JUCE calls this function when the window that holds the editor is shown. A new editor takes the focus that the `focus` row already holds. The row does not change.
@@ -92,13 +84,15 @@ private:
      */
     void parentHierarchyChanged() override;
 
+    using jam::PluginEditor::keyPressed;
+
     /**
      * @brief Passes a key to the command manager, together with the markdown state.
      *
      * @param key  Key that the user pressed.
      * @return     `true` when the command manager invoked a command for the key, or when the markdown state has a `mode` property.
      */
-    bool keyPressed (const juce::KeyPress& key) override;
+    bool keyPressed (const jam::KeyPress& key, jam::Component* originatingComponent) override;
 
     /**
      * @brief Accepts a file drag unless a path holds a control byte, because the shell quote does not escape a control byte.
@@ -172,7 +166,7 @@ private:
     void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
 
     /**
-     * @brief Builds the style manager and the theme, and sets the theme as the LookAndFeel.
+     * @brief Builds the style manager from the settings, and applies the appearance of the model to its StyleSheet.
      * @param settings  Settings tree of the editor.
      */
     void initialiseTheme (const juce::ValueTree& settings) override;
@@ -206,7 +200,7 @@ private:
     void addCommands();
 
     /**
-     * @brief Writes the zoom row of the terminal tree, limited with juce::jlimit to the zoom range of this view.
+     * @brief Writes the zoom row of the terminal tree, limited with jam::Math::clip to the zoom range of this view.
      * @param newZoom  Zoom value to write.
      */
     void setZoom (float newZoom);
@@ -249,6 +243,8 @@ private:
      * @param registration  Registration that receives the view components.
      */
     void registerViewComponents (jam::Registry::Registration& registration);
+
+    static EVEView& getEVEView (jam::Component& component);
 
     /**
      * @brief Adds the registry callbacks of the UI scale, the commands, the message, and the history capacity.
@@ -317,7 +313,7 @@ private:
 
     void addFinder (const juce::File& directory);
 
-    void showMenu (juce::Component& finder, const juce::File& directory);
+    void showMenu (jam::Component& finder, const juce::File& directory);
 
     void setFinderMenu();
 
@@ -343,7 +339,7 @@ private:
      */
     void invokeSink (const juce::ValueTree& finder);
 
-    int getFinderHeight (const juce::File& directory, const jam::StyleCustom& style, int availableHeight) const;
+    int getFinderHeight (const juce::File& directory, const jam::StyleSheet& style, int availableHeight) const;
 
     /**
      * @brief Runs the callback on each text editor of the view.
@@ -373,9 +369,9 @@ private:
     template <typename ChildType, typename Callback>
     void applyToChildren (const jam::Identifier& type, Callback&& callback) const
     {
-        jam::Component::applyFunctionRecursively (view.get(), [&type, &callback] (juce::Component* child)
+        view->applyFunctionRecursively ([&type, &callback] (jam::Component* child)
         {
-            if (jam::Component::hasProperty (child->getProperties(), Id::type, type))
+            if (child->getProperties().hasProperty (Id::type, type))
                 callback (*static_cast<ChildType*> (child));
         });
     }
@@ -462,6 +458,7 @@ private:
 
     /** Command manager of the view. It registers the commands of the view and matches the key presses against the key sheet from addCommands(). */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
+    jam::SharedInstance<map::EditorMode> editorMode { std::in_place };
 
     /** Overlay that shows the settings message. It shows the message when the message callback runs with a non-empty MESSAGE component property. */
     jam::MessageOverlay messageOverlay;
@@ -472,10 +469,10 @@ private:
     jam::FinderIndex finderIndex { getTerminalProcessor().getModel(), Id::cacheName, ProjectInfo::versionString };
 
     /** @brief Styles of the ephemeral components. Each style is owned here and cleared with the components. */
-    jam::Owner<jam::StyleCustom> ephemeralStyles;
+    jam::Owner<jam::StyleSheet> ephemeralStyles;
 
     /** @brief Ephemeral components of the view, such as the markdown components. Each is owned here. */
-    jam::Owner<juce::Component> ephemerals;
+    jam::Owner<jam::Component> ephemerals;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EVEView)

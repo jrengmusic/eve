@@ -33,7 +33,7 @@ public:
      * The call blocks until the platform TTY reports the end of the shell output, for at most `recordTimeoutMs`.
      * With the profiler enabled, it then drains and clears the profiler, so the profile holds the replay only.
      * The call starts no tick. The owner of the TTY starts the first tick of the replay.
-     * `onBytesReady` must be set (jassert). When the record is complete, the call changes nothing and returns `true`.
+     * `onBytesReady` must be set (assert). When the record is complete, the call changes nothing and returns `true`.
      *
      * @param context           Not used. The platform TTY runs its readiness source on the context of this object.
      * @param maximumPeriodMilliseconds  Longest wait between two readiness ticks, in milliseconds. The call passes it to the platform TTY.

@@ -28,11 +28,11 @@ Plans outside the numbered parts, tracked here:
 | Plan | Status |
 |---|---|
 | `PLAN-text-editor-absorption.md` | Locked 2026-11-07. Steps 11 and 13 superseded by `PLAN-style-isomorphism.md` (`:3`). Steps 14 to 16 discarded: ARCHITECT *"discard all alternate scrollbar. remove all instrumentation."* The file is not in the eve root. |
-| `PLAN-style-isomorphism.md` | Locked. Step 10 is open: `ENDLookAndFeel::setColours` still has its pairing table (`end/Source/lookAndFeel/ENDLookAndFeel.cpp:521-541`). Step 11's width is END's `## scrollbar` `thickness` row (`end/Source/config/theme/gfx/theme.md:108-120`). The file is not in the eve root. |
+| `PLAN-style-isomorphism.md` | Locked. Step 10 is closed: `ENDLookAndFeel` is deleted. Step 11's width is END's `## scrollbar` `thickness` row (`end/Source/config/theme/gfx/theme.md:108-120`). The file is not in the eve root. |
 | `PLAN-Grand-Scheme.md` | Founding RFC and architecture rulings. Not a step plan. |
 | `PLAN-finder-3-anywhere.md` | Open. |
 | `PLAN-finder-model.md` | Open. Steps 1 to 9 and 11 are in the code (`jam_FinderIndex.h`, `jam/cast/finder.md`). |
-| `PLAN-index-lane.md` | Open. Steps 6 and 7 are in the code (`jam_FinderIndex.cpp`). |
+| `PLAN-index-lane.md` | Open. Steps 1, 2 and 4 to 8 are in the code (`jam_FinderIndex.cpp`). |
 | `PLAN-preview-layout.md` | Done. `PLAN-instant-preview.md` replaced Step 1. File deleted 2026-12-03. |
 | `PLAN-instant-preview.md` | Done 2026-12-03, with the runtime fixes R1 to R3. File deleted at the sprint log. |
 

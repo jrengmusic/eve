@@ -9,7 +9,7 @@ EVE is the fastest modern terminal emulator built with lock free audio architect
 
 A terminal's content should never be destroyed — not by SIGWINCH, not by a window resize. EVE is a terminal whose content survives every resize, and whose surface composes with Finder-grade file navigation.
 
-EVE is a JUCE application, not a terminal. Every widget is a `juce::Component`. The terminal is one Component — the center core — among ours.
+EVE is a JUCE application, not a terminal. Every widget is a `jam::Component`. The terminal is one Component — the center core — among ours.
 
 ---
 
@@ -19,7 +19,7 @@ EVE is built as an audio plugin is built: Model, View, Processor. The Model hold
 
 The clock's tick reads and writes the PTY and decodes the bytes. The message thread lays out and paints. Lock-free FIFOs join them. EVE starts no thread. The terminal chain owns its clock, and the TTY clocks it in the PTY's own rhythm.
 
-Rendering never touches the terminal. Images from the terminal arrive as bytes, one way, to the message thread, and real `juce::Component` widgets draw them.
+Rendering never touches the terminal. Images from the terminal arrive as bytes, one way, to the message thread, and real `jam::Component` widgets draw them.
 
 The specification is [SPEC.md](SPEC.md).
 

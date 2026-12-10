@@ -58,7 +58,6 @@ extern const jam::Identifier pluginState;
 extern const jam::Identifier imagePreviewComponent;
 extern const jam::Identifier profiler;
 extern const jam::Identifier runtime;
-extern const jam::Identifier selector;
 extern const jam::Identifier shell;
 extern const jam::Identifier shellIntegration;
 extern const jam::Identifier msysRuntime;

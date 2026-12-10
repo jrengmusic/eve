@@ -26,7 +26,7 @@ EVEProcessor::EVEProcessor()
 
     auto terminal { model.state.getChildWithName (jam::Identifier::toType (Id::terminal).toJuceIdentifier()) };
 
-    jassert (terminal.isValid());
+    assert (terminal.isValid());
 
     applyRule (
         Id::size,
@@ -40,7 +40,7 @@ EVEProcessor::EVEProcessor()
         },
         terminal);
 
-    model.state.setProperty (Id::id.toJuceIdentifier(), jam::UUID {}.value, nullptr);
+    model.state.setProperty (Id::uuid.toJuceIdentifier(), jam::UUID {}.value, nullptr);
 
     applyRule (
         Id::server,
@@ -100,25 +100,22 @@ int EVEProcessor::getNumPrograms() { return 1; }
 
 int EVEProcessor::getCurrentProgram() { return 0; }
 
-void EVEProcessor::setCurrentProgram (int index) { juce::ignoreUnused (index); }
+void EVEProcessor::setCurrentProgram ([[maybe_unused]] int index) {}
 
-const juce::String EVEProcessor::getProgramName (int index)
+const juce::String EVEProcessor::getProgramName ([[maybe_unused]] int index)
 {
-    juce::ignoreUnused (index);
     return {};
 }
 
-void EVEProcessor::changeProgramName (int index, const juce::String& newName)
+void EVEProcessor::changeProgramName ([[maybe_unused]] int index, [[maybe_unused]] const juce::String& newName)
 {
-    juce::ignoreUnused (index, newName);
 }
 
-void EVEProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+void EVEProcessor::prepareToPlay ([[maybe_unused]] double sampleRate, [[maybe_unused]] int samplesPerBlock)
 {
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::processorPrepare };
 #endif
-    juce::ignoreUnused (sampleRate, samplesPerBlock);
     terminalProcessor.prepare();
 }
 
@@ -131,10 +128,9 @@ void EVEProcessor::releaseResources()
 }
 
 #ifndef JucePlugin_PreferredChannelConfigurations
-bool EVEProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+bool EVEProcessor::isBusesLayoutSupported ([[maybe_unused]] const BusesLayout& layouts) const
 {
 #if JucePlugin_IsMidiEffect
-    juce::ignoreUnused (layouts);
     return true;
 #else
     if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
@@ -164,15 +160,13 @@ void EVEProcessor::process (juce::AudioBuffer<SampleType>& buffer)
         buffer.clear (i, 0, buffer.getNumSamples());
 }
 
-void EVEProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+void EVEProcessor::processBlock (juce::AudioBuffer<float>& buffer, [[maybe_unused]] juce::MidiBuffer& midiMessages)
 {
-    juce::ignoreUnused (midiMessages);
     process (buffer);
 }
 
-void EVEProcessor::processBlock (juce::AudioBuffer<double>& buffer, juce::MidiBuffer& midiMessages)
+void EVEProcessor::processBlock (juce::AudioBuffer<double>& buffer, [[maybe_unused]] juce::MidiBuffer& midiMessages)
 {
-    juce::ignoreUnused (midiMessages);
     process (buffer);
 }
 
@@ -195,7 +189,7 @@ void EVEProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto state { model.copyState() };
     auto terminal { state.getChildWithName (jam::Identifier::toType (Id::terminal).toJuceIdentifier()) };
 
-    jassert (terminal.isValid());
+    assert (terminal.isValid());
 
     for (auto* row : document.getTableRows (Id::model))
         if (document.hasTableValue (*row, Id::runtime))
@@ -210,8 +204,19 @@ void EVEProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void EVEProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    if (auto state { juce::ValueTree::readFromData (data, sizeInBytes) }; state.isValid())
+    if (auto state { juce::ValueTree::readFromData (data, sizeInBytes) }; state.isValid() and state.hasProperty (Id::uuid.toJuceIdentifier()))
     {
+        jam::Model::applyFunctionRecursively (state, [] (const juce::ValueTree& tree) -> bool
+        {
+            if (tree.hasProperty (Id::uuid.toJuceIdentifier()))
+            {
+                auto row { tree };
+                row.setProperty (Id::uuid.toJuceIdentifier(), jam::UUID {}.value, nullptr);
+            }
+
+            return false;
+        });
+
         suspendProcessing (true);
         terminalProcessor.setState (state);
         model.setState (state);
