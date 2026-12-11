@@ -7,7 +7,7 @@ class EVEProcessor
     , public juce::AudioProcessorARAExtension
 #endif
     , public jam::ENAXClientExtensions
-    , private juce::ValueTree::Listener
+    , private jam::Model::Listener
 {
 public:
     EVEProcessor();
@@ -109,7 +109,7 @@ private:
      * @param property  Property that changed.
      */
     void
-    valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
+    valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
 
     Generated generated;
 

@@ -24,23 +24,23 @@ EVEProcessor::EVEProcessor()
         styleManager.create (layout.fonts, settings);
     }
 
-    auto terminal { model.state.getChildWithName (jam::Identifier::toType (Id::terminal).toJuceIdentifier()) };
+    auto terminal { model.state.getChildWithName (jam::Identifier::toType (Id::terminal)) };
 
     assert (terminal.isValid());
 
     applyRule (
         Id::size,
-        [] (juce::ValueTree& tree)
+        [] (jam::Model& tree)
         {
             const auto [width, height] { jam::ViewManager::getUISize<jam::MarkdownDocument> (
                 files::viewLayout) };
 
-            tree.setProperty (Id::width.toJuceIdentifier(), width, nullptr);
-            tree.setProperty (Id::height.toJuceIdentifier(), height, nullptr);
+            tree.setProperty (Id::width, width, nullptr);
+            tree.setProperty (Id::height, height, nullptr);
         },
         terminal);
 
-    model.state.setProperty (Id::uuid.toJuceIdentifier(), jam::UUID {}.value, nullptr);
+    model.state.setProperty (Id::uuid, jam::UUID {}.value, nullptr);
 
     applyRule (
         Id::server,
@@ -187,31 +187,32 @@ void EVEProcessor::getStateInformation (juce::MemoryBlock& destData)
     const auto& document { *jam::MarkdownDocument::getOrCreate (
         files::parametersLayout) };
     auto state { model.copyState() };
-    auto terminal { state.getChildWithName (jam::Identifier::toType (Id::terminal).toJuceIdentifier()) };
+    auto terminal { state.getChildWithName (jam::Identifier::toType (Id::terminal)) };
 
     assert (terminal.isValid());
 
     for (auto* row : document.getTableRows (Id::model))
         if (document.hasTableValue (*row, Id::runtime))
-            terminal.removeProperty (row->id.toJuceIdentifier(), nullptr);
+            terminal.removeProperty (row->id, nullptr);
 
     terminal.removeChild (
-        terminal.getChildWithName (jam::Identifier::toType (Id::gridStarts).toJuceIdentifier()), nullptr);
-
-    juce::MemoryOutputStream stream { destData, false };
+        terminal.getChildWithName (jam::Identifier::toType (Id::gridStarts)), nullptr);
+    jam::MemoryBlock block;
+    jam::MemoryOutputStream stream { block, false };
     state.writeToStream (stream);
+    destData.replaceAll (block.getData(), block.getSize());
 }
 
 void EVEProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    if (auto state { juce::ValueTree::readFromData (data, sizeInBytes) }; state.isValid() and state.hasProperty (Id::uuid.toJuceIdentifier()))
+    if (auto state { jam::Model::readFromData (data, sizeInBytes) }; state.isValid() and state.hasProperty (Id::uuid))
     {
-        jam::Model::applyFunctionRecursively (state, [] (const juce::ValueTree& tree) -> bool
+        jam::Model::applyFunctionRecursively (state, [] (const jam::Model& tree) -> bool
         {
-            if (tree.hasProperty (Id::uuid.toJuceIdentifier()))
+            if (tree.hasProperty (Id::uuid))
             {
                 auto row { tree };
-                row.setProperty (Id::uuid.toJuceIdentifier(), jam::UUID {}.value, nullptr);
+                row.setProperty (Id::uuid, jam::UUID {}.value, nullptr);
             }
 
             return false;
@@ -224,7 +225,7 @@ void EVEProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
 }
 
-void EVEProcessor::valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier& property)
+void EVEProcessor::valueTreePropertyChanged (jam::Model&, const jam::Identifier& property)
 {
     const jam::Identifier propertyId { property };
 #if JAM_USING_PROFILER
@@ -247,7 +248,6 @@ EVETerminalProcessor& EVEProcessor::getTerminalProcessor() noexcept { return ter
 
 juce::AudioProcessorParameter* EVEProcessor::getBypassParameter() const
 {
-    return model.getParameter (jam::String::toTag (Id::bypass).toJuceString());
+    return model.getParameter (jam::String::toTag (Id::bypass));
 }
-
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new EVEProcessor(); }

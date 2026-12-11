@@ -163,13 +163,13 @@ private:
      * @param tree      Tree that changed.
      * @param property  Property that changed.
      */
-    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override;
+    void valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
 
     /**
      * @brief Builds the style manager from the settings, and applies the appearance of the model to its StyleSheet.
      * @param settings  Settings tree of the editor.
      */
-    void initialiseTheme (const juce::ValueTree& settings) override;
+    void initialiseTheme (const jam::Model& settings) override;
 
     /** @brief Builds the registry with the buttons, the view components, and the callbacks. */
     void initialiseRegistry() override;
@@ -214,7 +214,7 @@ private:
      *
      * @return The default key sheet of the text editor.
      */
-    juce::ValueTree getViewDefaultKeys() const;
+    jam::Model getViewDefaultKeys() const;
 
     /**
      * @brief Adds the id of every command of the `map::CommandId` map.
@@ -289,7 +289,7 @@ private:
      * @param file      File to open.
      * @param terminal  The `terminal` tree. It gives the recording and alternate screen state.
      */
-    void openFile (const juce::File& file, const juce::ValueTree& terminal);
+    void openFile (const juce::File& file, const jam::Model& terminal);
 
     /**
      * @brief Returns the `Id::url` row of the terminal state as a juce::URL.
@@ -337,7 +337,7 @@ private:
      *
      * @param finder  The `finder` tree of the terminal Model.
      */
-    void invokeSink (const juce::ValueTree& finder);
+    void invokeSink (const jam::Model& finder);
 
     int getFinderHeight (const juce::File& directory, const jam::StyleSheet& style, int availableHeight) const;
 
@@ -393,13 +393,13 @@ private:
      *
      * @return The `terminal` tree of the model.
      */
-    juce::ValueTree getTerminalState() const;
+    jam::Model getTerminalState() const;
 
     /**
      * @brief Returns the markdown child of the model state, created when absent.
      * @return The markdown state tree of the model.
      */
-    juce::ValueTree getOrCreateMarkdownState() const;
+    jam::Model getOrCreateMarkdownState() const;
 
     /**
      * @brief Returns the terminal processor of the owner EVEProcessor.
@@ -444,7 +444,7 @@ private:
     void registerOpenMode();
 
     /** @brief Returns the `gridStarts` child tree of the terminal state. */
-    juce::ValueTree getGridStarts() const;
+    jam::Model getGridStarts() const;
 
 #if JAM_USING_PROFILER
     std::optional<jam::Profiler::Zone> editorDelete;
@@ -463,9 +463,9 @@ private:
     /** Overlay that shows the settings message. It shows the message when the message callback runs with a non-empty MESSAGE component property. */
     jam::MessageOverlay messageOverlay;
 
-    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> terminalEvents;    ///< Handlers of the `terminal` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
-    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const juce::ValueTree&)> finderEvents;      ///< Handlers of the `finder` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
-    jam::Function::Map<std::string_view, jam::Function::pointerCapacity, void (const juce::ValueTree&)> sinks;
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const jam::Model&)> terminalEvents;    ///< Handlers of the `terminal` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const jam::Model&)> finderEvents;      ///< Handlers of the `finder` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
+    jam::Function::Map<std::string_view, jam::Function::pointerCapacity, void (const jam::Model&)> sinks;
     jam::FinderIndex finderIndex { getTerminalProcessor().getModel(), Id::cacheName, ProjectInfo::versionString };
 
     /** @brief Styles of the ephemeral components. Each style is owned here and cleared with the components. */

@@ -90,7 +90,7 @@ public:
      *
      * @param newState  State tree that the host restored. It receives the tree of `state`.
      */
-    void setState (juce::ValueTree newState);
+    void setState (jam::Model newState);
 
     /** @brief Takes the message manager lock, then flushes the Model lane to its tree. */
     void flush();
@@ -337,7 +337,7 @@ private:
      *
      * @return The `profiler` tree of the manifest file.
      */
-    juce::ValueTree getProfilerTable() const;
+    jam::Model getProfilerTable() const;
 #endif
 
     /**
