@@ -250,6 +250,7 @@ endif()
 # ==============================================================================
 
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_core")             # JAM Core
+juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_events")           # Clean-room MessageManager, Timer, MessageUpdater, ChangeBroadcaster, and IPC
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_audio_devices")    # JAM Audio Device Abstractions
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_debug")            # Debug instruments — console, log, model monitor
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_data_structures")  # ValueTree management and data model utilities — model, parameters
@@ -257,7 +258,6 @@ juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_dsp")              # DSP
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_gui")              # GUI foundation — Component, Window, widgets and style
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_graphics")         # Graphics utilities, blur, shadows, colours, fonts, mesh
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_animation")        # Foundation animation classes (AnimationBase, AnimationScrollingText)
-juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_freetype")         # Vendored FreeType font rasterization library
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_vulkan")           # Vulkan rendering backend
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_style")            # JAM Style — colour, font, icon and metric ids
 juce_add_module("${CMAKE_CURRENT_SOURCE_DIR}/../jam/jam_markdown")         # Clean-room native CommonMark + GFM markdown parsing and rendering
@@ -381,10 +381,8 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
 # ==============================================================================
 
 target_include_directories(${PROJECT_NAME} PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/Source"                     # Project source headers
-    "${CMAKE_CURRENT_SOURCE_DIR}/Source/generated"           # Generated project headers
-    "${CAST_USER_MODULE_PATH}/jam_freetype/freetype/include" # Vendored FreeType public headers
-    "${CAST_JUCE_PATH}/modules/juce_graphics/fonts/harfbuzz" # JUCE-bundled HarfBuzz headers
+    "${CMAKE_CURRENT_SOURCE_DIR}/Source"           # Project source headers
+    "${CMAKE_CURRENT_SOURCE_DIR}/Source/generated" # Generated project headers
 )
 
 if(APPLE)
@@ -403,6 +401,7 @@ target_link_libraries(${PROJECT_NAME}
         juce_audio_devices
         juce_dsp
         jam_core
+        jam_events
         jam_audio_devices
         jam_debug
         jam_data_structures
@@ -410,7 +409,6 @@ target_link_libraries(${PROJECT_NAME}
         jam_gui
         jam_graphics
         jam_animation
-        jam_freetype
         jam_vulkan
         jam_style
         jam_markdown

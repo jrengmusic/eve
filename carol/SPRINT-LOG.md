@@ -36,6 +36,36 @@
 
 ## SPRINT HISTORY
 
+## Sprint: Migrate EVE Processors and View to `jam::Model` ✅
+
+**Date:** 2026-12-11
+**Duration:** one session
+
+### Agents Participated
+- CONDUCTOR: verified zero `juce::ValueTree` / `juce::UndoManager` / `juce::Value` leftovers in `Source/`, verified `jam_data_structures.cpp.o` compilation in `Builds/Release` with zero errors/warnings, and logged the sprint.
+
+### Files Modified (6 total — commit `b89dfb1`)
+- `Source/EVEProcessor.{h,cpp}`, `Source/EVETerminalProcessor.{h,cpp}` — migrated plugin and terminal processor state from `juce::ValueTree` to `jam::Model`.
+- `Source/EVEView.{h,cpp}` — updated view listeners and bindings to `jam::Model`.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+
+### Problems Solved
+- Completed EVE cutover from `juce::ValueTree` to clean-room `jam::Model` with zero JUCE ValueTree remnants.
+
+### State for Continuation
+- Run `rm -rf Builds` before the next Release build so `EVE` object files rebuild on SDK `27.2` (eliminating `26.2` vs `27.2` LTO warnings when bundled by `end`).
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- None
+
+---
 ## Sprint: TextEditor event-driven scrolling, VISUAL drag stability, and ANSI 188 styling ✅
 
 **Date:** 2026-12-06

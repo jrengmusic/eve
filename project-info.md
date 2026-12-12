@@ -305,6 +305,9 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +==============+=======================+==============================================================+
 | @user-module | jam_core              | JAM Core                                                     |
 +--------------+-----------------------+--------------------------------------------------------------+
+| @user-module | jam_events            | Clean-room MessageManager, Timer, MessageUpdater,            |
+|              |                       | ChangeBroadcaster, and IPC                                   |
++--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_audio_devices     | JAM Audio Device Abstractions                                |
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_debug             | Debug instruments — console, log, model monitor              |
@@ -322,8 +325,6 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_animation         | Foundation animation classes (AnimationBase,                 |
 |              |                       | AnimationScrollingText)                                      |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_freetype          | Vendored FreeType font rasterization library                 |
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_vulkan            | Vulkan rendering backend                                     |
 +--------------+-----------------------+--------------------------------------------------------------+
@@ -468,17 +469,13 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 
 ## include
 
-+-----------+----------------------------------------------------------+----------------------------------+
-| name      | value                                                    | description                      |
-+===========+==========================================================+==================================+
-| source    | `${CMAKE_CURRENT_SOURCE_DIR}/Source`                     | Project source headers           |
-+-----------+----------------------------------------------------------+----------------------------------+
-| generated | `${CMAKE_CURRENT_SOURCE_DIR}/Source/generated`           | Generated project headers        |
-+-----------+----------------------------------------------------------+----------------------------------+
-| freetype  | `${CAST_USER_MODULE_PATH}/jam_freetype/freetype/include` | Vendored FreeType public headers |
-+-----------+----------------------------------------------------------+----------------------------------+
-| harfbuzz  | `${CAST_JUCE_PATH}/modules/juce_graphics/fonts/harfbuzz` | JUCE-bundled HarfBuzz headers    |
-+-----------+----------------------------------------------------------+----------------------------------+
++-----------+------------------------------------------------+---------------------------+
+| name      | value                                          | description               |
++===========+================================================+===========================+
+| source    | `${CMAKE_CURRENT_SOURCE_DIR}/Source`           | Project source headers    |
++-----------+------------------------------------------------+---------------------------+
+| generated | `${CMAKE_CURRENT_SOURCE_DIR}/Source/generated` | Generated project headers |
++-----------+------------------------------------------------+---------------------------+
 
 ## layout glob
 

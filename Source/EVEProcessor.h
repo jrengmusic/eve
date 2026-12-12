@@ -121,7 +121,7 @@ private:
 #endif
 
 #if JUCE_DEBUG
-    jam::debug::Log::Scope logScope { jam::File::getDebugLog() };
+    jam::Logger logger { jam::File { jam::String { jam::File::getDebugLog().getFullPathName() } } };
 #endif
 
     jam::PluginEditorLayout layout {
