@@ -24,13 +24,13 @@ EVEProcessor::EVEProcessor()
         styleManager.create (layout.fonts, settings);
     }
 
-    auto terminal { model.state.getChildWithName (jam::Identifier::toType (Id::terminal)) };
+    auto terminal { model.getProperties().getChildWithName (jam::Identifier::toType (Id::terminal)) };
 
-    assert (terminal.isValid());
+    EXPECT (terminal.isValid());
 
     applyRule (
         Id::size,
-        [] (jam::Model& tree)
+        [] (jam::Properties& tree)
         {
             const auto [width, height] { jam::ViewManager::getUISize<jam::MarkdownDocument> (
                 files::viewLayout) };
@@ -40,17 +40,17 @@ EVEProcessor::EVEProcessor()
         },
         terminal);
 
-    model.state.setProperty (Id::uuid, jam::UUID {}.value, nullptr);
+    model.getProperties().setProperty (Id::uuid, jam::UUID {}.value, nullptr);
 
     applyRule (
         Id::server,
-        [] (jam::ModelConnection&)
+        [] (jam::PropertiesConnection&)
         {
         },
         connection);
 
-    model.state.addListener (&connection);
-    model.state.addListener (this);
+    model.getProperties().addListener (&connection);
+    model.getProperties().addListener (this);
 #if JAM_USING_PROFILER
     processorLayout.reset();
 #endif
@@ -61,11 +61,14 @@ EVEProcessor::~EVEProcessor()
 #if JAM_USING_PROFILER
     processorDelete.emplace (Id::processorDelete);
 #endif
-    model.state.removeListener (this);
-    model.state.removeListener (&connection);
+    model.getProperties().removeListener (this);
+    model.getProperties().removeListener (&connection);
 }
 
-const juce::String EVEProcessor::getName() const { return JucePlugin_Name; }
+const juce::String EVEProcessor::getName() const
+{
+    return JucePlugin_Name;
+}
 
 bool EVEProcessor::acceptsMidi() const
 {
@@ -94,25 +97,40 @@ bool EVEProcessor::isMidiEffect() const
 #endif
 }
 
-double EVEProcessor::getTailLengthSeconds() const { return 0.0; }
-
-int EVEProcessor::getNumPrograms() { return 1; }
-
-int EVEProcessor::getCurrentProgram() { return 0; }
-
-void EVEProcessor::setCurrentProgram ([[maybe_unused]] int index) {}
-
-const juce::String EVEProcessor::getProgramName ([[maybe_unused]] int index)
+double EVEProcessor::getTailLengthSeconds() const
 {
+    return 0.0;
+}
+
+int EVEProcessor::getNumPrograms()
+{
+    return 1;
+}
+
+int EVEProcessor::getCurrentProgram()
+{
+    return 0;
+}
+
+void EVEProcessor::setCurrentProgram (int index)
+{
+    jam::ignoreUnused (index);
+}
+
+const juce::String EVEProcessor::getProgramName (int index)
+{
+    jam::ignoreUnused (index);
     return {};
 }
 
-void EVEProcessor::changeProgramName ([[maybe_unused]] int index, [[maybe_unused]] const juce::String& newName)
+void EVEProcessor::changeProgramName (int index, const juce::String& newName)
 {
+    jam::ignoreUnused (index, newName);
 }
 
-void EVEProcessor::prepareToPlay ([[maybe_unused]] double sampleRate, [[maybe_unused]] int samplesPerBlock)
+void EVEProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    jam::ignoreUnused (sampleRate, samplesPerBlock);
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::processorPrepare };
 #endif
@@ -128,8 +146,9 @@ void EVEProcessor::releaseResources()
 }
 
 #ifndef JucePlugin_PreferredChannelConfigurations
-bool EVEProcessor::isBusesLayoutSupported ([[maybe_unused]] const BusesLayout& layouts) const
+bool EVEProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
+    jam::ignoreUnused (layouts);
 #if JucePlugin_IsMidiEffect
     return true;
 #else
@@ -137,7 +156,7 @@ bool EVEProcessor::isBusesLayoutSupported ([[maybe_unused]] const BusesLayout& l
         and layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
         return false;
 
-#if not JucePlugin_IsSynth
+#if ! JucePlugin_IsSynth
     if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet())
         return false;
 #endif
@@ -147,30 +166,38 @@ bool EVEProcessor::isBusesLayoutSupported ([[maybe_unused]] const BusesLayout& l
 }
 #endif
 
-bool EVEProcessor::supportsDoublePrecisionProcessing() const { return true; }
+bool EVEProcessor::supportsDoublePrecisionProcessing() const
+{
+    return true;
+}
 
 template<typename SampleType>
 void EVEProcessor::process (juce::AudioBuffer<SampleType>& buffer)
 {
     juce::ScopedNoDenormals noDenormals;
-    auto nInput { getTotalNumInputChannels() };
-    auto nOutput { getTotalNumOutputChannels() };
+    const auto numInputChannels { getTotalNumInputChannels() };
+    const auto numOutputChannels { getTotalNumOutputChannels() };
 
-    for (auto i { nInput }; i < nOutput; ++i)
-        buffer.clear (i, 0, buffer.getNumSamples());
+    for (auto channelIndex { numInputChannels }; channelIndex < numOutputChannels; ++channelIndex)
+        buffer.clear (channelIndex, 0, buffer.getNumSamples());
 }
 
-void EVEProcessor::processBlock (juce::AudioBuffer<float>& buffer, [[maybe_unused]] juce::MidiBuffer& midiMessages)
+void EVEProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
 {
+    jam::ignoreUnused (midiMessages);
     process (buffer);
 }
 
-void EVEProcessor::processBlock (juce::AudioBuffer<double>& buffer, [[maybe_unused]] juce::MidiBuffer& midiMessages)
+void EVEProcessor::processBlock (juce::AudioBuffer<double>& buffer, juce::MidiBuffer& midiMessages)
 {
+    jam::ignoreUnused (midiMessages);
     process (buffer);
 }
 
-bool EVEProcessor::hasEditor() const { return true; }
+bool EVEProcessor::hasEditor() const
+{
+    return true;
+}
 
 juce::AudioProcessorEditor* EVEProcessor::createEditor()
 {
@@ -189,7 +216,7 @@ void EVEProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto state { model.copyState() };
     auto terminal { state.getChildWithName (jam::Identifier::toType (Id::terminal)) };
 
-    assert (terminal.isValid());
+    EXPECT (terminal.isValid());
 
     for (auto* row : document.getTableRows (Id::model))
         if (document.hasTableValue (*row, Id::runtime))
@@ -205,15 +232,12 @@ void EVEProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void EVEProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    if (auto state { jam::Model::readFromData (data, sizeInBytes) }; state.isValid() and state.hasProperty (Id::uuid))
+    if (auto state { jam::Properties::readFromData (data, sizeInBytes) }; state.isValid() and state.hasProperty (Id::uuid))
     {
-        jam::Model::applyFunctionRecursively (state, [] (const jam::Model& tree) -> bool
+        jam::Properties::applyFunctionRecursively (state, [] (jam::Properties& tree) -> bool
         {
             if (tree.hasProperty (Id::uuid))
-            {
-                auto row { tree };
-                row.setProperty (Id::uuid, jam::UUID {}.value, nullptr);
-            }
+                tree.setProperty (Id::uuid, jam::UUID {}.value, nullptr);
 
             return false;
         });
@@ -225,7 +249,7 @@ void EVEProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
 }
 
-void EVEProcessor::valueTreePropertyChanged (jam::Model&, const jam::Identifier& property)
+void EVEProcessor::propertyChanged (jam::Properties&, const jam::Identifier& property)
 {
     const jam::Identifier propertyId { property };
 #if JAM_USING_PROFILER
@@ -244,10 +268,17 @@ void EVEProcessor::valueTreePropertyChanged (jam::Model&, const jam::Identifier&
             ChangeDetails {}.withParameterInfoChanged (true).withNonParameterStateChanged (true));
 }
 
-EVETerminalProcessor& EVEProcessor::getTerminalProcessor() noexcept { return terminalProcessor; }
+EVETerminalProcessor& EVEProcessor::getTerminalProcessor() noexcept
+{
+    return terminalProcessor;
+}
 
 juce::AudioProcessorParameter* EVEProcessor::getBypassParameter() const
 {
     return model.getParameter (jam::String::toTag (Id::bypass));
 }
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new EVEProcessor(); }
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new EVEProcessor();
+}

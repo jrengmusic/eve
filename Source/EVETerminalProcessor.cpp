@@ -21,14 +21,14 @@ EVETerminalProcessor::EVETerminalProcessor (juce::AudioProcessor& processorToUse
     : processor (processorToUse)
     , model (modelToUse)
     , bypass (*model.getRawParameterValue (jam::String::toTag (Id::bypass)))
-    , state (model.state.getOrCreateChildWithName (jam::Identifier::toType (Id::terminal), nullptr))
+    , terminalModel (model.getProperties().getOrCreateChildWithName (jam::Identifier::toType (Id::terminal), nullptr))
 {
+    terminalModel.stopAutoFlush();
     jam::ModelLayout::addParameters (
-        state, *jam::MarkdownDocument::getOrCreate (files::parametersLayout));
-    auto* const backgroundParameter { state.getParameter<jam::Parameter<int64_t>> (
-        terminalTag, Id::background) };
-    assert (backgroundParameter != nullptr and "EVETerminalProcessor::EVETerminalProcessor: the background parameter is registered");
-    background.emplace (backgroundParameter->getRawValue());
+        terminalModel, *jam::MarkdownDocument::getOrCreate (files::parametersLayout), terminalTag);
+    const auto* const backgroundParameter { terminalModel.getParameters().getRawValue (terminalTag, Id::background) };
+    EXPECT (backgroundParameter != nullptr);
+    background.emplace (*backgroundParameter);
     registerEvents();
     registerUserInterfaceGetters();
     registerChainEvents();
@@ -38,7 +38,7 @@ EVETerminalProcessor::~EVETerminalProcessor() = default;
 
 jam::Model& EVETerminalProcessor::getModel() noexcept
 {
-    return state;
+    return terminalModel;
 }
 
 #if JAM_USING_PROFILER
@@ -49,23 +49,27 @@ juce::File EVETerminalProcessor::getManifestFile()
 }
 #endif
 
-void EVETerminalProcessor::setState (jam::Model newState)
+void EVETerminalProcessor::setState (jam::Properties newState)
 {
     const auto restored { newState.getChildWithName (terminalTag) };
+    auto stateTree { terminalModel.getProperties() };
 
     if (restored.isValid())
     {
-        state.setValuesFrom (restored);
+        jam::Properties::setValuesFrom (stateTree, restored);
+        terminalModel.getParameters().syncAllFromProperties (stateTree);
         newState.removeChild (restored, nullptr);
     }
-    state.getParent().removeChild (state, nullptr);
-    newState.appendChild (state, nullptr);
+
+    stateTree.getParent().removeChild (stateTree, nullptr);
+    newState.appendChild (stateTree, nullptr);
 }
+
 void EVETerminalProcessor::flush()
 {
-    const juce::MessageManagerLock messageManagerLock;
+    const jam::MessageManagerLock messageManagerLock;
 
-    state.flush();
+    terminalModel.flush();
 }
 
 #if JUCE_WINDOWS
@@ -110,11 +114,11 @@ EVETerminalProcessor::createTTY (std::string_view program, const juce::File& dir
         auto windowsTTY { std::make_unique<jam::TerminalWindowsTTY>() };
         windowsTTY->setInputMode = [this] (int mode)
         {
-            state.storeValue (terminalTag, Id::inputMode, mode);
+            terminalModel.storeValue (terminalTag, Id::inputMode, mode);
         };
         windowsTTY->setOutputMode = [this] (int mode)
         {
-            state.storeValue (terminalTag, Id::outputMode, mode);
+            terminalModel.storeValue (terminalTag, Id::outputMode, mode);
         };
         platformTTY = std::move (windowsTTY);
     }
@@ -125,7 +129,7 @@ EVETerminalProcessor::createTTY (std::string_view program, const juce::File& dir
 #if EVE_USING_REPLAY
     platformTTY = std::make_unique<TerminalMemoryTTY> (
         std::move (platformTTY),
-        jam::PropertyConvert::toInt (getProfilerTable()[jam::Identifier::toType (Id::recordCapacity)]));
+        jam::PropertyConvert::toInt (getProfilerTable().getProperty (jam::Identifier::toType (Id::recordCapacity))));
 #endif
     platformTTY->onBytesReady = [this] (int numSamples)
     {
@@ -164,13 +168,10 @@ void EVETerminalProcessor::registerEvents()
                             Id::savedCursorNormal,
                             Id::savedCursorAlternate })
     {
-        assert (state.getParameter<jam::Parameter<int>> (terminalTag, id) != nullptr and "EVETerminalProcessor::registerEvents: the int row is registered");
-        auto& parameter { *state.getParameter<jam::Parameter<int>> (terminalTag, id) };
-
         events.add<int> (id,
-                         [&parameter] (const jam::Identifier&, int value)
+                         [this] (const jam::Identifier& key, int value)
                          {
-                             parameter.store (value);
+                             terminalModel.storeValue (terminalTag, key, value);
                          });
     }
 
@@ -194,7 +195,7 @@ void EVETerminalProcessor::registerEvents()
             id,
             [this] (const jam::Identifier& key, const char* path, int size)
             {
-                state.storeValue (terminalTag, key, path, size);
+                terminalModel.storeValue (terminalTag, key, path, size);
             });
 
     registerImageEvents();
@@ -212,19 +213,17 @@ void EVETerminalProcessor::registerGridEvents()
                     gridEventTypes.begin(),
                     std::find (gridEventTypes.begin(), gridEventTypes.end(), key))) };
 
-                assert (index < static_cast<int> (gridEventTypes.size()) and "EVETerminalProcessor::registerGridEvents: the index names a grid event type");
+                EXPECT (index < static_cast<int> (gridEventTypes.size()));
 
                 if (gridEventBytes <= gridEvents.getFreeSpace())
                 {
                     gridEvents.writeInt (index);
                     gridEvents.writeInt64 (line);
                     gridEvents.flush();
-                    state.storeValue (
+                    terminalModel.storeValue (
                         terminalTag,
                         Id::numGridEvents,
-                        state.getParameter<jam::Parameter<int64_t>> (terminalTag, Id::numGridEvents)
-                                ->getValue()
-                            + 1);
+                        terminalModel.getParameters().load<int64_t> (terminalTag, Id::numGridEvents) + 1);
                 }
             });
 }
@@ -234,7 +233,7 @@ void EVETerminalProcessor::registerImageEvents()
     events.add<int64_t> (Id::clipboard,
                          [this] (const jam::Identifier&, int64_t image)
                          {
-                             state.storeValue (terminalTag, Id::pendingClipboard, image);
+                             terminalModel.storeValue (terminalTag, Id::pendingClipboard, image);
                          });
 
     for (const auto& id : { Id::previewBox,
@@ -254,24 +253,21 @@ void EVETerminalProcessor::registerImageEvents()
                             Id::endImage,
                             Id::imageIndex })
     {
-        assert (state.getParameter<jam::Parameter<int64_t>> (terminalTag, id) != nullptr and "EVETerminalProcessor::registerImageEvents: the int64 row is registered");
-        auto& parameter { *state.getParameter<jam::Parameter<int64_t>> (terminalTag, id) };
-
         events.add<int64_t> (id,
-                             [&parameter] (const jam::Identifier&, int64_t value)
+                             [this] (const jam::Identifier& key, int64_t value)
                              {
-                                 parameter.store (value);
+                                 terminalModel.storeValue (terminalTag, key, value);
                              });
     }
 }
 
 void EVETerminalProcessor::applyCommands (
-    const std::function<void (const jam::Identifier&)>& callback)
+    const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void (const jam::Identifier&)>& callback)
 {
     applyToLane (commands, [&callback] (std::string_view name) { callback (jam::Identifier { name }); });
 }
 
-void EVETerminalProcessor::applyToLane (jam::ByteFIFO& lane, const std::function<void (std::string_view)>& callback)
+void EVETerminalProcessor::applyToLane (jam::ByteFIFO& lane, const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void (std::string_view)>& callback)
 {
     lane.applyPendingData (
         [&callback] (const char* data, int size)
@@ -284,7 +280,7 @@ void EVETerminalProcessor::applyToLane (jam::ByteFIFO& lane, const std::function
                 const char* const terminator { std::find (
                     name, end, static_cast<char> (Chars::nullCharacter)) };
 
-                assert (terminator != end and "EVETerminalProcessor::applyToLane: the lane holds a terminator");
+                EXPECT (terminator != end);
                 callback (std::string_view { name, static_cast<size_t> (terminator - name) });
                 name = terminator + nullTerminatorBytes;
             }
@@ -302,20 +298,18 @@ void EVETerminalProcessor::addToLane (jam::ByteFIFO& lane, const jam::Identifier
         lane.write (data, static_cast<size_t> (size));
         lane.writeByte (static_cast<char> (Chars::nullCharacter));
         lane.flush();
-        state.storeValue (
+        terminalModel.storeValue (
             terminalTag,
             countId,
-            state.getParameter<jam::Parameter<int>> (terminalTag, countId)
-                    ->getValue()
-                + 1);
+            terminalModel.getParameters().load<int> (terminalTag, countId) + 1);
     }
     else
     {
-        assert (false and "EVETerminalProcessor::addToLane: the lane has room for the bytes");
+        EXPECT_FALSE;
     }
 }
 
-void EVETerminalProcessor::applyFinderRequests (const std::function<void (std::string_view)>& callback)
+void EVETerminalProcessor::applyFinderRequests (const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void (std::string_view)>& callback)
 {
     applyToLane (finderRequests, callback);
 }
@@ -324,26 +318,25 @@ void EVETerminalProcessor::setGridEvents()
 {
     static const jam::Identifier listsType { jam::Identifier::toType (Id::gridStarts) };
 
-    static const std::array<void (*) (jam::Model&, int64_t),
+    static const std::array<void (*) (jam::Properties&, int64_t),
                             std::tuple_size_v<decltype (gridEventTypes)>>
         listUpdates {
-            { [] (jam::Model& lists, int64_t line)
+            { [] (jam::Properties& lists, int64_t line)
               {
                   lists.appendChild (
-                      jam::Model { Id::gridStart, { { Id::value, line } } }, nullptr);
-                  lists.setProperty (Id::activeGridStart, line, nullptr);
-              }, [] (jam::Model& lists, int64_t line)
+                      jam::Properties { Id::gridStart, { { Id::value, jam::PropertyValue { line } } } }, nullptr);
+                  lists.setProperty (Id::activeGridStart, jam::PropertyValue { line }, nullptr);
+              }, [] (jam::Properties& lists, int64_t line)
               {
-                  lists.removeChild (lists.getChildWithProperty (Id::value, line), nullptr);
+                  lists.removeChild (lists.getChildWithProperty (Id::value, jam::PropertyValue { line }), nullptr);
                   lists.setProperty (Id::activeGridStart,
                                      lists.getChild (lists.getNumChildren() - 1)
-                                         .getProperty (Id::value, jam::ReflowDocument::noGridStart),
+                                         .getProperty (Id::value, jam::PropertyValue { jam::ReflowDocument::noGridStart }),
                                      nullptr);
               } }
     };
 
-    auto lists { state.getOrCreateChildWithName (listsType) };
-
+    auto lists { terminalModel.getProperties().getOrCreateChildWithName (listsType, nullptr) };
     gridEvents.applyPendingData (
         [this, &lists] (const char* data, int size)
         {
@@ -359,7 +352,7 @@ void EVETerminalProcessor::setGridEvents()
 
             return size;
         });
-    const auto firstLine { jam::PropertyConvert::toInt64 (state.getProperty (Id::firstLine)) };
+    const auto firstLine { jam::PropertyConvert::toInt64 (terminalModel.getProperties().getProperty (Id::firstLine)) };
 
     while (lists.getNumChildren() > 0
            and jam::PropertyConvert::toInt64 (lists.getChild (0).getProperty (Id::value)) < firstLine)
@@ -378,26 +371,28 @@ void EVETerminalProcessor::registerUserInterfaceGetters()
 {
     terminalGetters.add<jam::Swap& ()> (Id::swap, [this] (const jam::Identifier&) -> jam::Swap& { return swap; });
     terminalGetters.add<jam::FIFO& ()> (Id::liveSlots, [this] (const jam::Identifier&) -> jam::FIFO& { return liveSlots; });
-    terminalGetters.add<const jam::Model& ()> (Id::terminal, [this] (const jam::Identifier&) -> const jam::Model& { return state; });
+    terminalGetters.add<const jam::Properties& ()> (Id::terminal, [this] (const jam::Identifier&) -> const jam::Properties& { return terminalModel.getProperties(); });
+    terminalGetters.add<jam::Parameters& ()> (Id::parameter, [this] (const jam::Identifier&) -> jam::Parameters& { return terminalModel.getParameters(); });
 }
 
 void EVETerminalProcessor::registerChainEvents()
 {
-    chainEvents[Id::terminalInput].add<const char*, int> (
+    chainEvents.try_emplace (Id::terminalInput);
+    chainEvents.at (Id::terminalInput).add<const char*, int> (
         Id::write,
         [this] (const jam::Identifier&, const char* bytes, int size)
         {
             addInput (bytes, size);
         });
-    chainEvents[Id::terminalInput].add (Id::vBlank, [this] (const jam::Identifier&)
+    chainEvents.at (Id::terminalInput).add (Id::vBlank, [this] (const jam::Identifier&)
     {
-        state.flush();
+        terminalModel.flush();
 
-        if (not jam::PropertyConvert::toBool (state.getProperty (Id::syncOutput)))
+        if (not jam::PropertyConvert::toBool (terminalModel.getProperties().getProperty (Id::syncOutput)))
             triggerAsyncUpdate();
 
 #if JAM_USING_PROFILER
-        if (auto* profiler { jam::Profiler::getInstance() })
+        if (auto* profiler { jam::Profiler::getInstance() }; profiler != nullptr)
             profiler->drain();
 #endif
 
@@ -407,7 +402,7 @@ void EVETerminalProcessor::registerChainEvents()
 
 void EVETerminalProcessor::addInput (const char* bytes, int size)
 {
-    const auto numBytes { pendingInput.isEmpty() ? jam::Math::min (input.getFreeSpace(), size) : 0 };
+    const auto numBytes { pendingInput.isEmpty() ? jam::Utilities::findMinimum (input.getFreeSpace(), size) : 0 };
 
     if (numBytes > 0)
     {
@@ -421,7 +416,7 @@ void EVETerminalProcessor::addInput (const char* bytes, int size)
 
 void EVETerminalProcessor::setPendingInput()
 {
-    const auto numBytes { jam::Math::min (
+    const auto numBytes { jam::Utilities::findMinimum (
         input.getFreeSpace(), static_cast<int> (pendingInput.size() - pendingInputOffset)) };
 
     if (numBytes > 0)
@@ -445,19 +440,21 @@ void EVETerminalProcessor::setOpenCommand (std::string_view command, std::string
     jam::String line { command };
 
     jam::Codec::Utf8::appendEncoded (line, Chars::space);
-    ShellIntegration::appendPath (line, jam::PropertyConvert::toString (state.getProperty (Id::shell)), path);
+    ShellIntegration::appendPath (line, jam::PropertyConvert::toString (terminalModel.getProperties().getProperty (Id::shell)), path);
     jam::Codec::Utf8::appendEncoded (line, Chars::carriageReturn);
     addInput (line.data(), line.length());
 }
+
 void EVETerminalProcessor::setFinderReport (int status, std::string_view key, std::string_view selection)
 {
     juce::MemoryOutputStream reply;
     jam::TerminalProcessor::setFinderReport (status, key, selection, reply);
     addInput (static_cast<const char*> (reply.getData()), static_cast<int> (reply.getDataSize()));
 }
+
 jam::String EVETerminalProcessor::getQuotedPaths (const jam::Strings& paths) const
 {
-    const auto shell { jam::PropertyConvert::toString (state.getProperty (Id::shell)) };
+    const auto shell { jam::PropertyConvert::toString (terminalModel.getProperties().getProperty (Id::shell)) };
     jam::String text;
 
     for (int index { 0 }; index < paths.size(); ++index)
@@ -482,62 +479,60 @@ bool EVETerminalProcessor::writePendingData()
                terminalBuffer,
                images,
                events,
-               *state.getRawParameterValue<int64_t> (terminalTag, Id::heldLine),
-               *state.getRawParameterValue<int64_t> (terminalTag, Id::heldImage))
-               > 0
-           or hasImages;
+                *terminalModel.getParameters().getRawValue (terminalTag, Id::heldLine),
+                *terminalModel.getParameters().getRawValue (terminalTag, Id::heldImage))
+                > 0
+            or hasImages;
 }
 
 void EVETerminalProcessor::handleAsyncUpdate()
 {
-    const auto image {
-        state.getParameter<jam::Parameter<int64_t>> (terminalTag, Id::pendingClipboard)->getValue()
-    };
+    const auto image { terminalModel.getParameters().load<int64_t> (terminalTag, Id::pendingClipboard) };
 
     if (writePendingData())
         device.requestProcess();
 
-    state.storeValue (terminalTag, Id::clipboard, static_cast<int64_t> (image));
+    terminalModel.storeValue (terminalTag, Id::clipboard, static_cast<int64_t> (image));
 }
 
 void EVETerminalProcessor::copyToClipboard (int64_t image)
 {
-    const auto heldImage { state.getRawParameterValue<int64_t> (terminalTag, Id::heldImage)
+    const auto heldImage { terminalModel.getParameters().getRawValue (terminalTag, Id::heldImage)
                                ->load (std::memory_order_seq_cst) };
 
-    state.storeValue (
+    terminalModel.storeValue (
         terminalTag,
         Id::heldImage,
-        static_cast<int64_t> (heldImage >= 0 ? jam::Math::min (heldImage, image) : image));
+        static_cast<int64_t> (heldImage >= 0 ? jam::Utilities::findMinimum (heldImage, image) : image));
 
     swap.setImageData (image,
-                       *state.getRawParameterValue<int64_t> (terminalTag, Id::firstImage),
-                       *state.getRawParameterValue<int64_t> (terminalTag, Id::endImage),
-                       *state.getRawParameterValue<int64_t> (terminalTag, Id::imageIndex),
+                       *terminalModel.getParameters().getRawValue (terminalTag, Id::firstImage),
+                       *terminalModel.getParameters().getRawValue (terminalTag, Id::endImage),
+                       *terminalModel.getParameters().getRawValue (terminalTag, Id::imageIndex),
                        [] (const void* data, size_t size, jam::ImageEncoding)
                        {
                            juce::SystemClipboard::copyTextToClipboard (juce::String::fromUTF8 (
                                static_cast<const char*> (data), static_cast<int> (size)));
                        });
 
-    state.storeValue (terminalTag, Id::heldImage, static_cast<int64_t> (heldImage));
+    terminalModel.storeValue (terminalTag, Id::heldImage, static_cast<int64_t> (heldImage));
 }
+
 int EVETerminalProcessor::getHistoryCapacity() const
 {
     return jam::PropertyConvert::toInt (
-        jam::Model::getChildWithID (model.state, jam::PropertyValue { jam::String::toTag (Id::historyCapacity) })
+        jam::Properties::getChildWithID (model.getProperties(), jam::PropertyValue { jam::String::toTag (Id::historyCapacity) })
             .getProperty (Id::value));
 }
 
 jam::TerminalWinsize EVETerminalProcessor::getWinsize() const
 {
-    return jam::TerminalWinsize::unpack (static_cast<int64_t> (
-        state.getParameter<jam::Parameter<int64_t>> (terminalTag, Id::winsize)->getValue()));
+    return jam::TerminalWinsize::unpack (terminalModel.getParameters().load<int64_t> (terminalTag, Id::winsize));
 }
 
 void EVETerminalProcessor::prepare()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    EXPECT (jam::MessageManager::getInstance()->isThisTheMessageThread());
 
     static constexpr double virtualSampleRate { 48000.0 };
 
@@ -636,7 +631,7 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
     if (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
     {
         const auto profilerTable { getProfilerTable() };
-        const auto program { jam::PropertyConvert::toString (profilerTable[jam::Identifier::toType (Id::shell)]) };
+        const auto program { jam::PropertyConvert::toString (profilerTable.getProperty (jam::Identifier::toType (Id::shell))) };
 
         ShellIntegration::addShellScripts (directory);
         tty = createTTY (program, directory);
@@ -645,23 +640,24 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
                                        maximumPeriodMilliseconds,
                                        winsize.toCellRect(),
                                        program,
-                                       jam::PropertyConvert::toString (profilerTable[jam::Identifier::toType (Id::args)]),
+                                       jam::PropertyConvert::toString (profilerTable.getProperty (jam::Identifier::toType (Id::args))),
                                        jam::Strings::getView (getManifestFile().getParentDirectory().getFullPathName())) };
 
         const auto startUrl { jam::String { juce::URL { getManifestFile().getParentDirectory() }.toString (
             false) } };
 
-        state.storeValue (terminalTag,
+        terminalModel.storeValue (terminalTag,
                           Id::cwd,
                           startUrl.data(),
                           startUrl.length());
-        state.storeValue (terminalTag,
+        terminalModel.storeValue (terminalTag,
                           Id::shell,
                           program.data(),
                           program.length());
+
         if (not isOpen)
         {
-            state.storeValue (terminalTag, Id::shellExited, 1);
+            terminalModel.storeValue (terminalTag, Id::shellExited, 1);
             tty.reset();
         }
     }
@@ -674,16 +670,16 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
             jam::String::charToString (Chars::space), 1) };
         ShellIntegration::addShellScripts (directory);
 
-        const juce::URL cwd { jam::PropertyConvert::toString (state.getProperty (Id::cwd)).toJuceString() };
+        const juce::URL cwd { jam::PropertyConvert::toString (terminalModel.getProperties().getProperty (Id::cwd)).toJuceString() };
         const auto startDirectory { cwd.isLocalFile() ? cwd.getLocalFile()
                                                       : ShellIntegration::getStartDirectory() };
         const auto startUrl { jam::String { juce::URL { startDirectory }.toString (false) } };
-        state.storeValue (terminalTag,
+        terminalModel.storeValue (terminalTag,
                           Id::cwd,
                           startUrl.data(),
                           startUrl.length());
 
-        const auto openShell =
+        const auto openShell {
             [this, maximumPeriodMilliseconds, winsize, &directory, &startDirectory] (
                 std::string_view shell, std::string_view shellArguments) -> bool
         {
@@ -698,7 +694,7 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
                                   .trim(),
                               jam::Strings::getView (startDirectory.getFullPathName()),
                               ShellIntegration::getShellEnvironment (shell, directory));
-        };
+        } };
 
         const auto isOpen { openShell (program, arguments) };
 #if JUCE_WINDOWS
@@ -719,24 +715,25 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
         const auto runningShell { isFallbackOpen ? *fallbackShell : program };
         const auto missingShell { isFallbackOpen ? program : jam::String {} };
 
-        state.storeValue (terminalTag,
+        terminalModel.storeValue (terminalTag,
                           Id::shell,
                           runningShell.data(),
                           runningShell.length());
-        state.storeValue (terminalTag,
+        terminalModel.storeValue (terminalTag,
                           Id::shellNotFound,
                           missingShell.data(),
                           missingShell.length());
+
         if (not isOpen and not isFallbackOpen)
         {
-            state.storeValue (terminalTag, Id::shellExited, 1);
+            terminalModel.storeValue (terminalTag, Id::shellExited, 1);
             tty.reset();
         }
     }
 }
 
 #if JAM_USING_PROFILER
-jam::Model EVETerminalProcessor::getProfilerTable() const
+jam::Properties EVETerminalProcessor::getProfilerTable() const
 {
     juce::File manifestFile;
 
@@ -753,9 +750,8 @@ jam::Model EVETerminalProcessor::getProfilerTable() const
     if (const auto document { jam::ConfigDocument::parse (
             jam::String { manifestFile.loadFileAsString() }, jam::String { manifestFile.getFullPathName() }) };
         document != nullptr)
-        return document->getValueTree (Id::manifest)
+        return document->getProperties (Id::manifest)
             .getChildWithName (jam::Identifier::toType (Id::profiler));
-
     return {};
 }
 #endif
@@ -777,7 +773,7 @@ void EVETerminalProcessor::prepare (jam::TerminalWinsize winsize, int historyCap
     terminalProcessor.setWinsize (winsize, terminalBuffer);
     handleUpdateNow();
 
-    const auto blocksPerVblank { jam::Math::max (
+    const auto blocksPerVblank { jam::Utilities::findMaximum (
         1,
         static_cast<int> (std::ceil (device.getCurrentSampleRate() / virtualBlockSize
                                      / jam::CpuGraphicsEngine::getRefreshRateHz()))) };
@@ -815,7 +811,7 @@ void EVETerminalProcessor::prepare (jam::TerminalWinsize winsize, int historyCap
 
 void EVETerminalProcessor::process() noexcept
 {
-    if (jam::Math::exactlyEqual (bypass.load(), 0.0f))
+    if (jam::Utilities::exactlyEqual (bypass.load(), 0.0f))
     {
         tty->write (input);
 
@@ -836,7 +832,7 @@ void EVETerminalProcessor::process() noexcept
 
 void EVETerminalProcessor::clearHistory()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    EXPECT (jam::MessageManager::getInstance()->isThisTheMessageThread());
 
     device.stop();
     handleUpdateNow();

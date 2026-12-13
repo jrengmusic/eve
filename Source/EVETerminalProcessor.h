@@ -30,7 +30,7 @@
  * The lanes between the threads belong to the object: `input`, `commands`, `gridEvents`, `images` and `liveSlots`. Each worker receives its lane as an argument.
  */
 class EVETerminalProcessor
-    : private jam::AsyncUpdater
+    : private jam::SerialContext
     , private juce::AudioIODeviceCallback
 {
 public:
@@ -90,7 +90,7 @@ public:
      *
      * @param newState  State tree that the host restored. It receives the tree of `state`.
      */
-    void setState (jam::Model newState);
+    void setState (jam::Properties newState);
 
     /** @brief Takes the message manager lock, then flushes the Model lane to its tree. */
     void flush();
@@ -104,9 +104,9 @@ public:
      *
      * @param callback  Receives the name of each command.
      */
-    void applyCommands (const std::function<void (const jam::Identifier&)>& callback);
+    void applyCommands (const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void (const jam::Identifier&)>& callback);
 
-    void applyFinderRequests (const std::function<void (std::string_view)>& callback);
+    void applyFinderRequests (const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void (std::string_view)>& callback);
 
     /**
      * @brief Applies the grid events of the gridEvents lane to the gridStarts child of state.
@@ -267,7 +267,7 @@ private:
      */
     void addInput (const char* bytes, int size);
 
-    static void applyToLane (jam::ByteFIFO& lane, const std::function<void (std::string_view)>& callback);
+    static void applyToLane (jam::ByteFIFO& lane, const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void (std::string_view)>& callback);
 
     void addToLane (jam::ByteFIFO& lane, const jam::Identifier& countId, const char* data, int size);
 
@@ -337,7 +337,7 @@ private:
      *
      * @return The `profiler` tree of the manifest file.
      */
-    jam::Model getProfilerTable() const;
+    jam::Properties getProfilerTable() const;
 #endif
 
     /**
@@ -373,7 +373,7 @@ private:
     const std::atomic<float>&
         bypass;///< Atomic of the bypass parameter in the model. `process()` runs only while it is 0.
     jam::Model
-        state;///< Terminal Model. Its tree is the `terminal` child of the model state. The events store the terminal state into it, and the flush writes it to the tree.
+        terminalModel;///< Terminal Model. Its tree is the `terminal` child of the model state. The events store the terminal state into it, and the flush writes it to the tree.
     const jam::Identifier terminalTag { jam::Identifier::toType (Id::terminal) };///< Identifier of the `terminal` tree, built at construction.
     std::optional<std::reference_wrapper<const std::atomic<int64_t>>> background;   ///< Caches the atomic reference to the `Id::background` parameter from construction for lock-free reads in `process()`.
     jam::TerminalProcessor::Events
@@ -398,7 +398,7 @@ private:
         jam::VirtualDeviceType::virtualDeviceTypeName
     };///< Clock of the chain. This object is its callback.
     std::unique_ptr<jam::TerminalTTY> tty;///< Pseudo terminal of the shell. It is empty until openTTY() opens a session, and it is empty again when the open fails. It is destroyed with this object, and its destructor closes the session.
-    jam::AsyncUpdater::Work ttyResize;///< Work that sets the TTY window size on the device context. prepare() opens it when the TTY opens, and it stays open until this object is destroyed. The private prepare(winsize, historyCapacity) submits it. Its callback reads the winsize row of state.
+    jam::SerialContext::Work ttyResize;///< Work that sets the TTY window size on the device context. prepare() opens it when the TTY opens, and it stays open until this object is destroyed. The private prepare(winsize, historyCapacity) submits it. Its callback reads the winsize row of state.
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EVETerminalProcessor)

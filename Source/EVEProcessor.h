@@ -7,7 +7,7 @@ class EVEProcessor
     , public juce::AudioProcessorARAExtension
 #endif
     , public jam::ENAXClientExtensions
-    , private jam::Model::Listener
+    , private jam::Properties::Listener
 {
 public:
     EVEProcessor();
@@ -108,8 +108,7 @@ private:
      * @param tree      Tree that changed. Not used.
      * @param property  Property that changed.
      */
-    void
-    valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
+    void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
 
     Generated generated;
 
@@ -160,7 +159,7 @@ private:
      * The constructor runs the server rule of the ENAX extensions, which connects the connection. That rule is registered
      * only under END.
      */
-    jam::ModelConnection connection { model.state };
+    jam::PropertiesConnection connection { model.getProperties() };
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EVEProcessor)

@@ -11,7 +11,7 @@
  * The TTY ignores input and window size changes.
  */
 class TerminalMemoryTTY : public jam::TerminalTTY,
-                          private jam::AsyncUpdater
+                          private jam::SerialContext
 {
 public:
     /**
@@ -44,7 +44,7 @@ public:
      * @param environment       Variables that the shell receives in addition to the environment of the parent.
      * @return                  `true` when the record is complete. `false` when the platform TTY fails to open or the record times out.
      */
-    bool open (const jam::AsyncUpdater* context, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, std::string_view shell,
+    bool open (const jam::SerialContext* context, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, std::string_view shell,
                std::string_view args, std::string_view workingDirectory,
                const juce::StringPairArray& environment) override;
 

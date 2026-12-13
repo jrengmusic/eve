@@ -5,7 +5,7 @@
 EVEStandaloneApp::MainWindow::MainWindow (std::unique_ptr<juce::Component> editor, std::string_view name)
     : jam::Window (std::make_unique<jam::JuceComponent> (std::move (editor)), name, false, true)
 {
-    assert (getEditor() != nullptr and "EVEStandaloneApp::MainWindow::MainWindow: the window holds the editor");
+    EXPECT (getEditor() != nullptr);
 
     setVisible (true);
 }
@@ -37,11 +37,20 @@ juce::AudioProcessorEditor* EVEStandaloneApp::MainWindow::getEditor() const noex
     return dynamic_cast<juce::AudioProcessorEditor*> (&static_cast<jam::JuceComponent*> (getContentComponent())->getContent());
 }
 
-const juce::String EVEStandaloneApp::getApplicationName() { return ProjectInfo::projectName; }
+const juce::String EVEStandaloneApp::getApplicationName()
+{
+    return ProjectInfo::projectName;
+}
 
-const juce::String EVEStandaloneApp::getApplicationVersion() { return ProjectInfo::versionString; }
+const juce::String EVEStandaloneApp::getApplicationVersion()
+{
+    return ProjectInfo::versionString;
+}
 
-bool EVEStandaloneApp::moreThanOneInstanceAllowed() { return true; }
+bool EVEStandaloneApp::moreThanOneInstanceAllowed()
+{
+    return true;
+}
 
 void EVEStandaloneApp::initialise (const juce::String&)
 {
@@ -52,7 +61,7 @@ void EVEStandaloneApp::initialise (const juce::String&)
 #if JAM_USING_PROFILER
         const jam::Profiler::Zone engineZone { Id::graphicsEngine };
 #endif
-        jam::VulkanGraphicsEngine::getOrCreate();
+        jam::CpuGraphicsEngine::getOrCreate();
     }
 
     processor = juce::createPluginFilterOfType (juce::AudioProcessor::wrapperType_Standalone);
@@ -80,9 +89,9 @@ void EVEStandaloneApp::shutdown()
 #if JAM_USING_PROFILER
         const jam::Profiler::Zone zone { Id::standaloneShutdown };
 #endif
-        mainWindow = nullptr;
+        mainWindow.reset();
         processor->releaseResources();
-        processor = nullptr;
+        processor.reset();
     }
 #if JAM_USING_PROFILER
     profiler->drain();
@@ -90,6 +99,9 @@ void EVEStandaloneApp::shutdown()
 #endif
 }
 
-juce::JUCEApplicationBase* juce_CreateApplication() { return new EVEStandaloneApp(); }
+juce::JUCEApplicationBase* juce_CreateApplication()
+{
+    return new EVEStandaloneApp();
+}
 
 #endif

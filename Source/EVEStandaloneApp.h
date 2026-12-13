@@ -30,7 +30,7 @@ private:
     private:
         juce::AudioProcessorEditor* getEditor() const noexcept;
 
-        JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainWindow)
+        JAM_DECLARE_NON_COPYABLE (MainWindow)
     };
 
 #if JAM_USING_PROFILER
@@ -42,7 +42,7 @@ private:
     std::unique_ptr<juce::AudioProcessor> processor;
     std::unique_ptr<MainWindow> mainWindow;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EVEStandaloneApp)
+    JAM_DECLARE_NON_COPYABLE (EVEStandaloneApp)
 };
 
 #endif

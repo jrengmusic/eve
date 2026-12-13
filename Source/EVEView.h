@@ -24,7 +24,7 @@ class EVEView
     , public juce::FileDragAndDropTarget
     , public juce::ApplicationCommandTarget
     , private jam::KeyListener
-    , private juce::Timer
+    , private jam::Timer
 {
 public:
     /**
@@ -89,8 +89,9 @@ private:
     /**
      * @brief Passes a key to the command manager, together with the markdown state.
      *
-     * @param key  Key that the user pressed.
-     * @return     `true` when the command manager invoked a command for the key, or when the markdown state has a `mode` property.
+     * @param key                   Key that the user pressed.
+     * @param originatingComponent  Component that originally received the key event.
+     * @return                      `true` when the command manager invoked a command for the key, or when the markdown state has a `mode` property.
      */
     bool keyPressed (const jam::KeyPress& key, jam::Component* originatingComponent) override;
 
@@ -163,13 +164,9 @@ private:
      * @param tree      Tree that changed.
      * @param property  Property that changed.
      */
-    void valueTreePropertyChanged (jam::Model& tree, const jam::Identifier& property) override;
+    void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
 
-    /**
-     * @brief Builds the style manager from the settings, and applies the appearance of the model to its StyleSheet.
-     * @param settings  Settings tree of the editor.
-     */
-    void initialiseTheme (const jam::Model& settings) override;
+    void initialiseTheme (const jam::Properties& settings) override;
 
     /** @brief Builds the registry with the buttons, the view components, and the callbacks. */
     void initialiseRegistry() override;
@@ -200,7 +197,7 @@ private:
     void addCommands();
 
     /**
-     * @brief Writes the zoom row of the terminal tree, limited with jam::Math::clip to the zoom range of this view.
+     * @brief Writes the zoom row of the terminal tree, limited with jam::Utilities::clip to the zoom range of this view.
      * @param newZoom  Zoom value to write.
      */
     void setZoom (float newZoom);
@@ -214,7 +211,7 @@ private:
      *
      * @return The default key sheet of the text editor.
      */
-    jam::Model getViewDefaultKeys() const;
+    jam::Properties getViewDefaultKeys() const;
 
     /**
      * @brief Adds the id of every command of the `map::CommandId` map.
@@ -289,7 +286,7 @@ private:
      * @param file      File to open.
      * @param terminal  The `terminal` tree. It gives the recording and alternate screen state.
      */
-    void openFile (const juce::File& file, const jam::Model& terminal);
+    void openFile (const juce::File& file, const jam::Properties& terminal);
 
     /**
      * @brief Returns the `Id::url` row of the terminal state as a juce::URL.
@@ -337,7 +334,7 @@ private:
      *
      * @param finder  The `finder` tree of the terminal Model.
      */
-    void invokeSink (const jam::Model& finder);
+    void invokeSink (const jam::Properties& finder);
 
     int getFinderHeight (const juce::File& directory, const jam::StyleSheet& style, int availableHeight) const;
 
@@ -371,7 +368,7 @@ private:
     {
         view->applyFunctionRecursively ([&type, &callback] (jam::Component* child)
         {
-            if (child->getProperties().hasProperty (Id::type, type))
+            if (jam::PropertyConvert::toString (child->getPropertyValue (Id::type)).compare (jam::Strings::getView (type)) == 0)
                 callback (*static_cast<ChildType*> (child));
         });
     }
@@ -393,13 +390,9 @@ private:
      *
      * @return The `terminal` tree of the model.
      */
-    jam::Model getTerminalState() const;
+    jam::Properties getTerminalState() const;
 
-    /**
-     * @brief Returns the markdown child of the model state, created when absent.
-     * @return The markdown state tree of the model.
-     */
-    jam::Model getOrCreateMarkdownState() const;
+    jam::Properties getOrCreateMarkdownState() const;
 
     /**
      * @brief Returns the terminal processor of the owner EVEProcessor.
@@ -444,7 +437,7 @@ private:
     void registerOpenMode();
 
     /** @brief Returns the `gridStarts` child tree of the terminal state. */
-    jam::Model getGridStarts() const;
+    jam::Properties getGridStarts() const;
 
 #if JAM_USING_PROFILER
     std::optional<jam::Profiler::Zone> editorDelete;
@@ -463,9 +456,9 @@ private:
     /** Overlay that shows the settings message. It shows the message when the message callback runs with a non-empty MESSAGE component property. */
     jam::MessageOverlay messageOverlay;
 
-    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const jam::Model&)> terminalEvents;    ///< Handlers of the `terminal` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
-    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const jam::Model&)> finderEvents;      ///< Handlers of the `finder` tree properties, keyed by property identifier. `valueTreePropertyChanged()` runs them.
-    jam::Function::Map<std::string_view, jam::Function::pointerCapacity, void (const jam::Model&)> sinks;
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const jam::Properties&)> terminalEvents;
+    jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const jam::Properties&)> finderEvents;
+    jam::Function::Map<std::string_view, jam::Function::pointerCapacity, void (const jam::Properties&)> sinks;
     jam::FinderIndex finderIndex { getTerminalProcessor().getModel(), Id::cacheName, ProjectInfo::versionString };
 
     /** @brief Styles of the ephemeral components. Each style is owned here and cleared with the components. */

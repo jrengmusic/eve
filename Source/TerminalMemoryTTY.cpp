@@ -12,27 +12,32 @@ TerminalMemoryTTY::~TerminalMemoryTTY()
     cancelPendingUpdate();
 }
 
-bool TerminalMemoryTTY::open (const jam::AsyncUpdater*, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, std::string_view shell,
+bool TerminalMemoryTTY::open (const jam::SerialContext*, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, std::string_view shell,
                               std::string_view args, std::string_view workingDirectory,
                               const juce::StringPairArray& environment)
 {
-    assert (onBytesReady != nullptr and "TerminalMemoryTTY::open: the bytes callback is set");
+    EXPECT (onBytesReady != nullptr);
 
-    if (isOpen()) return true;
+    if (isOpen())
+    {
+        return true;
+    }
 
-    tty->onBytesReady = [this] (int) { triggerAsyncUpdate(); };
+    tty->onBytesReady = [this] (int)
+    {
+        triggerAsyncUpdate();
+    };
 
     const auto isOpen { tty->open (getContext(), maximumPeriodMilliseconds, dims, shell, args, workingDirectory, environment) };
-    assert (isOpen and "TerminalMemoryTTY::open: the platform TTY opens");
+    EXPECT (isOpen);
 
     const auto isRecorded { isOpen and recorded.wait (recordTimeoutMs) };
-    assert (isRecorded and "TerminalMemoryTTY::open: the record completes");
+    EXPECT (isRecorded);
 
     if (isRecorded)
     {
 #if JAM_USING_PROFILER
-        if (auto* profiler { jam::Profiler::getInstance() })
-        {
+        if (auto* profiler { jam::Profiler::getInstance() }; profiler != nullptr)
             profiler->drain();
             profiler->clear();
         }
@@ -65,7 +70,7 @@ int TerminalMemoryTTY::read (char* buf, int maxBytes)
 
     fixture.applyPendingData ([buf, maxBytes, &result] (const char* data, int size)
     {
-        result = jam::Math::min (size, maxBytes);
+        result = jam::Utilities::findMinimum (size, maxBytes);
         std::memcpy (buf, data, static_cast<size_t> (result));
 
         return result;
@@ -99,7 +104,7 @@ void TerminalMemoryTTY::handleAsyncUpdate()
 
     while (bytesRead > 0)
     {
-        assert (fixture.getFreeSpace() > 0 and "TerminalMemoryTTY::handleAsyncUpdate: the fixture has free space");
+        EXPECT (fixture.getFreeSpace() > 0);
         bytesRead = tty->read (fixture);
     }
 
