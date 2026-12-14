@@ -26,7 +26,7 @@ static juce::juce_wchar getLinkLabel (std::string_view name, const jam::HashSet<
 static int getLinkLabelColumn (const jam::AttributedString& cells, juce::Range<int> run, std::string_view name, juce::juce_wchar label)
 {
     const auto nameLength { static_cast<int> (juce::CharPointer_UTF8 { jam::String { name }.c_str() }.length()) };
-    const auto nameStart { jam::Utilities::findMaximum (run.getStart(), run.getEnd() - nameLength) };
+    const auto nameStart { jam::findMaximum (run.getStart(), run.getEnd() - nameLength) };
 
     for (int column { nameStart }; column < run.getEnd(); ++column)
         if (cells.getCodepoint (column) == static_cast<char32_t> (label)) return column;
@@ -37,7 +37,7 @@ static int getLinkLabelColumn (const jam::AttributedString& cells, juce::Range<i
 template <typename Callback>
 static bool applyToLinkLabels (const jam::TextEditor& editor, const jam::Properties& lists, Callback&& callback)
 {
-    const auto page { jam::PropertyConvert::toInt (editor.getProperties().getProperty (Id::page)) };
+    const auto page { jam::PropertyConvert::toInt (lists.getProperty (Id::page)) };
     int linkPage { 0 };
     jam::HashSet<juce::juce_wchar> used;
 
@@ -84,7 +84,7 @@ static void setActiveGridStart (jam::Properties lists, int direction)
         lists.setProperty (Id::activeGridStart, target.getProperty (Id::value), nullptr);
 }
 
-static bool setOpenKey (jam::TextEditor& editor, const jam::Properties& lists, const jam::KeyPress& key)
+static bool setOpenKey (jam::TextEditor& editor, jam::Properties lists, const jam::KeyPress& key)
 {
     const auto isModified { key.getModifiers().isCtrlDown() or key.getModifiers().isCommandDown() };
     const auto isPageKey { not isModified and key.getKeyCode() == jam::KeyPress::tabKey };
@@ -97,14 +97,12 @@ static bool setOpenKey (jam::TextEditor& editor, const jam::Properties& lists, c
 
     if (isPageKey)
     {
-        auto editorState { editor.getProperties() };
-        editorState.setProperty (Id::page, jam::PropertyValue { jam::PropertyConvert::toInt (editorState.getProperty (Id::page)) + 1 }, nullptr);
+        lists.setProperty (Id::page, jam::PropertyValue { jam::PropertyConvert::toInt (lists.getProperty (Id::page)) + 1 }, nullptr);
         if (not applyToLinkLabels (editor, lists, [] (juce::Point<int>, juce::juce_wchar) { return true; }))
-            editorState.setProperty (Id::page, jam::PropertyValue { 0 }, nullptr);
+            lists.setProperty (Id::page, jam::PropertyValue { 0 }, nullptr);
 
         editor.repaint();
     }
-
     if (isLabel)
     {
         editor.setModeToDefault();
@@ -284,7 +282,7 @@ void EVEView::propertyChanged (jam::Properties& tree, const jam::Identifier& pro
         {
             if (editor.getMode() == map::EditorMode::open)
             {
-                editor.getProperties().setProperty (Id::page, jam::PropertyValue { 0 }, nullptr);
+                tree.setProperty (Id::page, jam::PropertyValue { 0 }, nullptr);
                 setViewToList (editor, tree);
                 editor.repaint();
             }
@@ -727,7 +725,7 @@ void EVEView::registerOpenMode()
                              false,
                              [this] (jam::TextEditor& target)
                              {
-                                 target.getProperties().setProperty (Id::page, jam::PropertyValue { 0 }, nullptr);
+                                 getGridStarts().setProperty (Id::page, jam::PropertyValue { 0 }, nullptr);
                                  setViewToList (target, getGridStarts());
                              },
                              [this] (jam::Graphics& g, const jam::TextEditor& target)
@@ -789,7 +787,7 @@ void EVEView::setZoom (float newZoom)
     static constexpr float minimumZoom { 0.25f };
     static constexpr float maximumZoom { 4.0f };
 
-    getTerminalState().setProperty (Id::zoom, jam::PropertyValue { static_cast<double> (jam::Utilities::clip (newZoom, minimumZoom, maximumZoom)) }, nullptr);
+    getTerminalState().setProperty (Id::zoom, jam::PropertyValue { static_cast<double> (jam::clip (newZoom, minimumZoom, maximumZoom)) }, nullptr);
 }
 
 void EVEView::addCommands()
@@ -915,13 +913,27 @@ void EVEView::addMarkdown (const juce::File& file, bool shouldGrabFocus)
 {
     static constexpr int firstFocusOrder { 1 };
 
-    const juce::MemoryMappedFile source { file, juce::MemoryMappedFile::readOnly };
+    std::optional<juce::MemoryMappedFile> source;
+    std::optional<std::string_view> text;
 
-    if (source.getData() != nullptr)
+    if (file.existsAsFile())
     {
-        const std::string_view text { static_cast<const char*> (source.getData()), source.getSize() };
+        if (file.getSize() == 0)
+        {
+            text = std::string_view {};
+        }
+        else
+        {
+            source.emplace (file, juce::MemoryMappedFile::readOnly);
 
-        if (auto document { jam::MarkdownDocument::parse (text, jam::String { file.getFullPathName() }) }; document != nullptr)
+            if (source->getData() != nullptr)
+                text = std::string_view { static_cast<const char*> (source->getData()), source->getSize() };
+        }
+    }
+
+    if (text.has_value())
+    {
+        if (auto document { jam::MarkdownDocument::parse (*text, jam::String { file.getFullPathName() }) }; document != nullptr)
         {
             const auto markdownType { Id::markdown.toString() };
             auto* markdown { static_cast<jam::TextEditor*> (jam::ViewManager::addComponent (ephemerals,
@@ -936,6 +948,7 @@ void EVEView::addMarkdown (const juce::File& file, bool shouldGrabFocus)
                                                                                             jam::Strings::getView (markdownType))) };
 
             root.addAndMakeVisible (markdown);
+            markdown->getProperties().setProperty (Id::page, true, nullptr);
             markdown->setBounds (getLocalBounds());
             markdown->setDocument (std::move (*document));
             markdown->setWantsKeyboardFocus (true);
@@ -947,7 +960,7 @@ void EVEView::addMarkdown (const juce::File& file, bool shouldGrabFocus)
         else
         {
             getTerminalState().setProperty (Id::markdownFile, jam::String {}, nullptr);
-            messageOverlay.showMessage (jam::Strings::getView (jam::MarkdownDocument::isValid (text, jam::String { file.getFullPathName() }).getErrorMessage()));
+            messageOverlay.showMessage (jam::Strings::getView (jam::MarkdownDocument::isValid (*text, jam::String { file.getFullPathName() }).getErrorMessage()));
         }
     }
     else
@@ -1010,7 +1023,7 @@ void EVEView::showMenu (jam::Component& finder, const juce::File& directory)
     const auto menuBorder { theme.getMetric<int> (Id::popupMenuBorderSize) };
     const auto itemWidth { root.getWidth() - 2 * padding - 2 * menuBorder };
     const auto screen { root.getScreenBounds() };
-    const auto available { jam::Utilities::findMaximum (caret.getY() - screen.getY(), screen.getBottom() - caret.getBottom()) };
+    const auto available { jam::findMaximum (caret.getY() - screen.getY(), screen.getBottom() - caret.getBottom()) };
     const auto height { getFinderHeight (directory, finder.getStyle(), available) };
     const auto target { screen.reduced (padding, 0).withY (caret.getY()).withHeight (caret.getHeight()) };
     juce::PopupMenu menu;
@@ -1086,7 +1099,7 @@ int EVEView::getFinderHeight (const juce::File& directory, const jam::StyleSheet
     {
         int childRows { parentFolderRows };
         finderIndex.getDocuments().applyToChildren (folderLine, [&childRows] (int) { ++childRows; });
-        rows = cappedRows > 0 ? jam::Utilities::findMinimum (cappedRows, childRows) : childRows;
+        rows = cappedRows > 0 ? jam::findMinimum (cappedRows, childRows) : childRows;
     }
     else if (cappedRows <= 0)
     {
@@ -1095,7 +1108,7 @@ int EVEView::getFinderHeight (const juce::File& directory, const jam::StyleSheet
 
     const auto contentHeight { jam::SearchPane::getSearchPaneHeight (style) + style.getPaneBorderSize().getTopAndBottom() + static_cast<float> (rows) * style.getMonoMetrics().cellHeight };
 
-    return jam::Utilities::findMinimum (jam::toInt (contentHeight), availableHeight);
+    return jam::findMinimum (jam::toInt (contentHeight), availableHeight);
 }
 
 void EVEView::invokeCommand (const jam::Identifier& name)

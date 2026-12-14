@@ -312,7 +312,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_debug             | Debug instruments — console, log, model monitor              |
 +--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_data_structures   | ValueTree management and data model utilities — model,       |
+| @user-module | jam_data_structures   | Properties management and data model utilities — model,      |
 |              |                       | parameters                                                   |
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_dsp               | DSP processors — filters, waveshaping, hysteresis modelling, |
@@ -496,7 +496,8 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-----------+----------------------------------------------------+-----------------------------------------------------------+
 | jamSvg    | `${CAST_USER_MODULE_PATH}/resources/svg/*.svg`     | Shared JAM SVG icons                                      |
 +-----------+----------------------------------------------------+-----------------------------------------------------------+
-| symbols   | `${CMAKE_CURRENT_SOURCE_DIR}/Source/fonts/*.ttf`   | Bundled Display, DisplayMono, Nerd Font and Noto faces    |
+| symbols   | `${CMAKE_CURRENT_SOURCE_DIR}/Source/fonts/*.ttf`   | Bundled Display, DisplayMono, DisplaySerif,               |
+|           |                                                    | DisplaySerifMono, Nerd Font and Noto faces                |
 +-----------+----------------------------------------------------+-----------------------------------------------------------+
 | shell     | `${CMAKE_CURRENT_SOURCE_DIR}/Source/shell/*`       | Shell integration hook scripts                            |
 +-----------+----------------------------------------------------+-----------------------------------------------------------+
