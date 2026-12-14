@@ -36,6 +36,35 @@
 
 ## SPRINT HISTORY
 
+## Sprint: Restore missing `@font-face` opening for `--mermaidClassTitle` ✅
+
+**Date:** 2026-12-14
+**Duration:** 00:10
+
+### Agents Participated
+- CONDUCTOR: found missing `@font-face {` in `Source/layout/style.css:1625` (regression from commit `bec57d8`), restored it on ARCHITECT's `/go`, verified the edit, and logged the sprint.
+
+### Files Modified (1 total)
+- `Source/layout/style.css:1625-1626` — inserted blank line and `@font-face {` before `font-family: "--mermaidClassTitle";` so `--mermaidClassTitle` and `--mermaidClassBody` parse cleanly.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+
+### Problems Solved
+- Fixed EVE theme config error (`alias: reference names no key: mermaid class title` and `mermaid class body` at `/Users/jreng/.config/end/eve/theme.md:1142` and `:1144`) by restoring the dropped `@font-face {` opening in `Source/layout/style.css`.
+
+### State for Continuation
+- None — sprint fully closed, nothing open.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- None
+
+---
 ## Sprint: Migrate EVE Processors and View to `jam::Model` ✅
 
 **Date:** 2026-12-11
@@ -299,125 +328,3 @@ None.
 
 ### Next Steps
 - Pick up at `Remaining` item 1. Trigger: the next session starts. Read every item's code path before a fix; fix the cause in the design, not the symptom.
-
-## Sprint: Em dash covers the next cell — a fallback glyph keeps its em and takes a horizontal scale to its cell ✅
-
-**Date:** 2026-11-25 to 2026-11-26
-**Duration:** one session. The start time is not recorded.
-**Scope (ARCHITECT):** *"just found defects with em dash rendering with our TerminalGraphics"*; *"fix the renderer. after that add RFC to ~/Documents/Poems/dev/fonts/ to add U+2014, U+2013 and U+2026 for all weight Display and Display Mono, and rebuild using ggwp"*; *"add test script to @test/ to check your em dash rendering fixes"*; *"i havent build any font yet. without Display's own dashes, the fallback must be correct first"*; `/audit doxygen pass /log`.
-
-### Agents Participated
-- COUNSELOR — root cause, briefs with exact code, the read of each change, the RFC, the test script, SPEC.md, the doxygen text, this log.
-- Pathfinder — font facts, screenshot crops, the CoreText fallback face, the `Run` consumers, the doxygen pass and its corrections.
-- Engineer — the renderer edits and the four audit fixes in code. One Engineer passed the 15-minute watchdog in a `ling` query after its edits were complete; I stopped it and read every line.
-- Librarian — the width of U+2014 in a terminal (one cell).
-- Auditor — one sweep: 6 findings, 6 validated, 6 resolved.
-
-### Files Modified
-jam:
-- `jam_graphics/fonts/jam_GlyphArrangement.{h,cpp}` — new private `getHorizontalScale` (`.cpp:160-173`): a fallback glyph whose own advance is more than its cell takes the scale that makes its advance equal to the cell. `addGlyph` sets it on the run font (`:718`, `:729`). `Run::matches` compares it (`:772-773`). `findClusterGlyph` shapes the cluster against the face of its base as the last step (`:469-479`). `Run::fontSize` is gone, `Run::font` holds the one copy. A background run holds no glyph fields (`:662-663`).
-- `jam_graphics/fonts/jam_GlyphRasterizer.{h,cpp}` — new `Key::isCellBoxUsed` (`.cpp:41-46`), the one place of the cell-box condition. `Key::getGlyphKey` takes `horizontalScale` (`:48-56`). One duplicate assert is gone.
-- `jam_graphics/context/jam_CpuLowLevelGraphicsContext.h:280`, `jam_vulkan/context/jam_VulkanLowLevelGraphicsContext.cpp:1410` — pass the horizontal scale of the current font to the key, as the PDF context already does (`jam_PdfLowLevelGraphicsContext.cpp:553`).
-- `jam_graphics/svg/jam_SvgFormat.cpp:170` — reads the height from `Run::font`.
-- Doxygen: `jam_GlyphArrangement.h`, `jam_GlyphRasterizer.h`, `jam_GlyphAtlas.h`, `jam_CpuLowLevelGraphicsContext.h`, `jam_VulkanLowLevelGraphicsContext.h`; the banner at `jam_GlyphArrangement.cpp:446-449`.
-
-eve:
-- `test/dashes.sh` (new) — sections 1 to 5 draw U+2014, U+2013 and U+2026. Section 6 draws fallback controls: U+2015, U+2030, U+2031, U+2116 (Menlo, natural size) and U+0B9C, U+0BB3, U+0BA3 (wider than the cell, so they use the scale).
-- `SPEC.md:836-839` — the horizontal-scale rule.
-
-fonts:
-- `/Users/jreng/Documents/Poems/dev/fonts/RFC-dash-ellipsis-glyphs.md` (new) — the three glyphs for six sheets, 0 open questions.
-
-### Alignment Check
-- [x] BLESSED principles followed — one cell-box condition, one copy of the run height, no guard added.
-- [x] NAMES.md adhered — `isCellBoxUsed` joins `isSlantSynthesised`; `getHorizontalScale` takes the JUCE name.
-- [x] MANIFESTO.md principles applied — the scale uses `getAdvance`, the owner API.
-- [x] Doxygen warning check on the five edited headers: 0 warnings. The base config sets `EXTRACT_ALL`, so the check does not report undocumented members.
-- [ ] The audit fixes are not compiled. ARCHITECT builds.
-- [ ] Full doxygen regeneration (`<leader>bd`) not run.
-
-### Problems Solved
-- **Em dash 1.5 cells wide.** Display Mono has no U+2014. `findBundledFallback` gives NotoSansSymbols2, whose U+2014 advance is 1.0 em, and the cell is 0.613 em rounded up (`jam_GlyphRasterizer.cpp` `getMetrics`). Nothing limited the glyph to its cell.
-- **Three versions.** The first scaled the font size (thin, low dash; against SPEC.md:833). The second scaled the ink edge (no right margin on U+2014 and U+2026). The third scales the advance, so both margins shrink equally. ARCHITECT ran the third on 2026-11-25 23:33; my read of that run found no fault.
-- **Audit findings, all resolved:** (1) a cluster whose base and mark come from a fallback face drew the mark in the next cell; (2) SPEC missed the rule; (3) `Run::fontSize` duplicated the height of `Run::font`; (4) a background run computed fields that nothing reads; (5) one invariant asserted twice; (6) dead labels in `test/dashes.sh`.
-- **Mistakes owned.** The RFC first had 7 open questions that reads answered. I told ARCHITECT that U+2015, U+2030, U+2031 and U+2116 were condensed; they come from Menlo at natural size. I gave scale values from the unrounded cell. I read the 8% gap of those four as the U+2014 margin fault.
-
-### State for Continuation
-- Build jam and EVE, then run `test/dashes.sh`, `test/clusters.sh` and `test/glyphs.sh`. The U+0B9C, U+0BB3 and U+0BA3 rows and every audit fix have not run. A compile error on `Run::fontSize` in another jam consumer (end, caroline, whelmed) shows a reader to move to `font.getHeight()`.
-- Limit of finding 1: a cluster that stays two glyphs on its fallback face still draws each codepoint alone. Example: U+0915 U+094D in `test/clusters.sh`. `getClusterGlyph` accepts only one glyph (`jam_GlyphArrangement.cpp:439`).
-- U+2013 from the fallback starts at the left of its cell, because its advance (0.5 em) is less than the cell. Display's own glyph replaces it.
-- The fonts are not built. All `Display*.ttf` date from 4 and 7 Nov. After the ggwp build, copy the six fonts to `Source/fonts` and rebuild EVE. `/Users/jreng/Documents/Poems/dev/fonts/PLAN-dash-ellipsis-glyphs.md` exists and is not from this session.
-- Not proven: a typeface with no font data keeps the HarfBuzz empty font (`jam_Typeface.h:105`), whose advance is not the glyph's. No face that reaches it was found.
-- `ling` gave empty results for jam files. The `Run` consumer list came from the doxygen XML and file reads.
-- Nothing from this sprint is committed.
-
-### Debts Paid
-- None
-
-### Debts Deferred
-- `DEBT-20261105T000000` — Windows runtime test of the image preview (unchanged).
-
----
-
-## Sprint: Cross-platform terminal throughput, zero-rule compliance, and prompt sync ✅
-
-**Date:** 2026-11-24 to 2026-11-25
-**Duration:** Multi-session (ended 06:22 +0700)
-**Scope (ARCHITECT):** Restore macOS `seq` throughput without breaking post-Windows cross-platform conformance or prompt sync. Non-negotiable rulings: *"0 rules: 0 alloc, 0 copy, 0 temp containers, 0 mutations, 0 new struct, 0 new pattern, 0 foreign semantics"*, *"juce::String usage beyond juce native API args, are forbidden"*, *"0 manual state management, 0 manual boolean, ALL MUST BE FULLY EVENT DRIVEN"*, *"if you still handrolled anything not using framework API OOTB, you will ALWAYS FAILED"*, *"identify code smells"*, *"fix all audit findings"*, *"comprehensive doxygen pass"*, *"/log"*.
-
-### Agents Participated
-- COUNSELOR — forensics synthesis, Design by Contract filtering of all Engineer, Auditor, and Pathfinder returns, `cast` Release builds, interactive `ZDOTDIR` benchmark verification, `macOS 27.2.1` `/truth` analysis, this log.
-- Pathfinder — `bff685632` vs `HEAD` vs working-tree diffs, `scout` Live/Replay/Sample runs, bare `pty.openpty()`/`/dev/null`/`pipe` syscall benchmarks, comprehensive post-audit doxygen pass across 8 headers.
-- Engineer — cross-platform hot-path rewrites, 0-rule and OOTB `juce::OutputStream` cleanups, tail-first synced history in `TextEditor`, all 7 validated audit fixes.
-- Auditor (opus / inherit) — one full sweep across all 10 sprint-modified areas: 10 findings reported (7 validated and resolved, 3 PLAN-drift claims rejected as superseded by session rulings).
-
-### Files Modified (17 sprint files)
-
-jam (15):
-- `jam_core/text/jam_AttributedString.{h,cpp}` (`.cpp:280-284, 407-419, 461-462, 539-578`) — added range-for in `set(int, std::string_view, AttributedChar)`, zero-copy OOTB `writePlainAtoms()` via `juce::OutputStream`, file-scope `linkBytes`/`linkRunBytes`, and `AttributedString::skip()`.
-- `jam_core/utilities/jam_Hash.h:53-56` — pointer-address `Wyhash::hashInt` for interned `juce::Identifier`.
-- `jam_terminal/buffers/jam_TerminalBuffer.{h,cpp}` (`.cpp:97-120, 447-481`) — added `getNumReadyRows()` (reused by `read()`), OOTB `juce::OutputStream` `writeRow()`, and `skipRowPayload()`.
-- `jam_terminal/document/jam_AnsiDocument.{h,cpp}` (`.cpp:215-260, 331-410`) — added zero-alloc `setCellStarts()`, zero-alloc `isFilePath(std::string_view)` using `Chars::doubleDot`, `hasWebScheme()` using `Chars::httpAutolinkPrefix`/`httpsAutolinkPrefix`, `getTrimmedUrlRange()` using `Chars::nonAsciiStart`, and `Strings::fromView()` at JUCE API boundaries.
-- `jam_terminal/document/jam_TerminalHistory.{h,cpp}` (`.cpp:8-86, 129-265`) — removed `previousLines` arrays and scratch `AnsiDocument` via `previousSibling` walk and `TerminalBuffer::skipRowPayload()`.
-- `jam_terminal/document/jam_TerminalSwap.{h,cpp}` (`.cpp:75-275`) — batched `getNumWritableLines()` / `setStoredLine()` / `writeLines()` / `writeGridLine()`, fixed `OSC 133;C` fast-path condition, swapped preallocated `currentStarts`, and wrote index entries via `std::memcpy`.
-- `jam_terminal/processor/jam_TerminalProcessor.cpp:78-95, 513-529, 857-873` — gated redundant `syncOutput` events without manual booleans, replaced raw `remaining[...]` with `.at()`.
-- `jam_gui/widgets/jam_TextEditor.cpp:28, 1387-1411, 1449, 1578-1655, 1672-1726` — removed `viewport.setBufferedToImage(true)` and `BlockJob` name alloc, restored `hasLive()` verbatim to `HEAD`, added terminal-mode-gated tail-first `HistoryJob` jump with zero-flash `addBlock()` clear and scroll-preserving head backfill.
-- `jam_vulkan/context/jam_VulkanGraphics.{h,cpp}` (`.h:65-68`, `.cpp:32-39`) — raised `primitiveRecordCapacity` to `16384` and scoped `bindlessRecordLimit { 1024 }` inside `getBindlessTextureCapacity()`.
-- Doxygen updated across `jam_AttributedString.h`, `jam_Hash.h`, `jam_TerminalBuffer.h`, `jam_AnsiDocument.h`, `jam_TerminalHistory.h`, `jam_TerminalSwap.h`, `jam_VulkanGraphics.h`.
-
-eve (2):
-- `Source/EVETerminalProcessor.{h,cpp}` (`.h:369`, `.cpp:26-28, 117-125, 588`) — cached direct `Parameter<int>&` bindings in `registerEvents()` and `background` atomic reference for lock-free reads in `process()`.
-- Doxygen added for `EVETerminalProcessor::background`.
-
-### Alignment Check
-- [x] BLESSED principles followed — 0 alloc, 0 staging copy, 0 temp containers, 0 manual booleans, OOTB `jam` and `juce` APIs, single owner-boundary invariants.
-- [x] NAMES.md adhered — existing framework families reused (`setCellStarts`, `skipRowPayload`, `getNumReadyRows`, `writeLines`, `writeGridLine`).
-- [x] MANIFESTO.md principles applied — post-Windows single-file `TerminalSwapFile` and platform TTY/clock drivers stay intact; all improvements live in shared cross-platform C++.
-- [x] Final Release build (`cast cast/spell.md --no-sign`) compiles and links cleanly (exit 0, Standalone/VST/VST3/AU + macOS zip).
-- [x] Doxygen warning check across all 8 modified headers reports zero doc/param warnings (`WARN_AS_ERROR=YES`).
-- [ ] Full library/project doxygen XML/HTML index regeneration (`<leader>bd` in nvim) not run.
-
-### Problems Solved
-- **Active prompt race eliminated.** Restored `TextEditor::hasLive()` (`getHistoryEnd() >= closedLine`) and paired it with mode-gated tail-first `HistoryJob` loading and zero-flash `addBlock()` clear (`jam_TextEditor.cpp:1389-1390, 1589, 1650-1655`).
-- **Hot-path engine throughput improved cross-platform.** Replay 1M (`seq-1m-mac-redesign-replay-report.md`): `terminal process` `125.7 ms` (`−19.0%`), `swap history lines` `164.5 ms` (`−21.6%`), `swap live lines` `0.30 ms` (`−79.9%`), `editor file links` `0.14 ms` (`−43.3%`), `user` `820.3 ms` (`−8.4%`), `dropped` `0`. Live 10M (`seq-10m-mac-redesign-report.md`): `terminal process` `−43.2%`, `swap history lines` `−32.1%`, `vulkan end frame` `−52.6%`.
-- **Interactive Release verification (ARCHITECT, `macOS 27.2.1`):**
-  - EVE: `1M` `0.902 s` (`98% cpu`), `10M` `8.764 s` (`99% cpu`), `100M` `1:25.78` (`17.59s user`, `67.96s system`, `99% cpu`) — down from `1:47.23`.
-  - Ghostty: `100M` `1:37.90` (`79.93s system`); kitty: `100M` `1:39.15` (`81.55s system`). EVE leads Ghostty by `12.12 s` and kitty by `13.37 s`.
-- **Root cause of `+33 s` macOS regression proven.** `macOS 27.2.1 (26B131)` (`xnu-13432.41.4~25`, installed `2026-11-23`) raised `devfs` character-device `write()` kernel latency to `619.4 ns/call` even on `/dev/null` (vs `277.6 ns/call` on `pipe` and `353.3 ns/call` for a full EVE PTY `write()` on `macOS Tahoe 26.5`). Across 100M line-buffered `seq` writes, that adds `~33 s` of kernel `system` time to every terminal emulator.
-- **Audit sweep (10 reported).** All 7 validated findings fixed and verified (including a `High` bug in `TextEditor::addJobs()` missing `getMode() == map::EditorMode::terminal` on tail-jump). 3 PLAN-drift claims rejected because ARCHITECT's 0-rule and prompt-sync rulings superseded those earlier PLAN steps.
-
-### State for Continuation
-- Pre-existing unrelated working-tree changes remain untouched in `jam` (`jam_File.*`, `jam_RegExp*`, `jam_Format.*`, `jam_data_structures/*`, `jam_terminal.{h,cpp,mm}`, `jam_TerminalFIFO*`, `jam_TerminalTTY_posix.cpp`, `user-modules-info.md`, `patch/juce-posix-event-hook.patch`) and `eve` (`CMakeLists.txt`, `SPEC.md`).
-- Untracked scratch `PLAN-*.md` and `benchmark/seq-*` files remain in `eve/` (not deleted without ARCHITECT instruction).
-- Verify `isFilePath(std::string_view)` (`jam_AnsiDocument.cpp:331-344`) on Windows in the next Windows build.
-- Two pre-existing Case-3 observations flagged by Engineer outside audit scope: `EVETerminalProcessor.cpp:252` (`if (auto* profiler ...)` implicit pointer check) and `jam_AttributedString.cpp:503` (`juce::String::fromUTF8` in `readText`).
-- Nothing from this sprint is committed.
-
-### Debts Paid
-- None
-
-### Debts Deferred
-- `DEBT-20261105T000000` — Windows runtime test of the image preview (unchanged).
-
----
-

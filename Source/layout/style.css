@@ -1622,6 +1622,8 @@
     --height: 16;
     --kerning: 0;
 }
+
+@font-face {
     font-family: "--mermaidClassTitle";
     src: url(fonts/DisplayBold.ttf);
     --height: 18;
