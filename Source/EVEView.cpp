@@ -569,7 +569,7 @@ void EVEView::registerViewComponents (jam::Registry::Registration& registration)
             Id::settings,
             [this] (const jam::String&, jam::Properties&)
             {
-                return jam::ViewSettings::create (model, *jam::HtmlDocument::getOrCreate (files::settingsLayout));
+                return jam::ViewSettings::create (model, *jam::HtmlDocument::getOrCreate (files::settingsLayout), jam::PluginHostType {}.getHostScale());
             });
     };
 }

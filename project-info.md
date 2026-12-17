@@ -319,7 +319,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 |              |                       | transient control, oversampling, FIR, noise generation,      |
 |              |                       | spectrum analysis                                            |
 +--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_gui               | GUI foundation — Component, Window, widgets and style        |
+| @user-module | jam_gui_basics        | GUI foundation — Component, Window, widgets and style        |
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_graphics          | Graphics utilities, blur, shadows, colours, fonts, mesh      |
 +--------------+-----------------------+--------------------------------------------------------------+
@@ -355,8 +355,6 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_profiler          | Profiler zones — per-thread rings drained to durations       |
 |              |                       | per zone                                                     |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_subprocess        | JAM Subprocess                                               |
 +--------------+-----------------------+--------------------------------------------------------------+
 | @user-module | jam_finder            | JAM Finder                                                   |
 +--------------+-----------------------+--------------------------------------------------------------+

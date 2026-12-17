@@ -1160,7 +1160,7 @@ later sprints implement it.
 Under END, END's prefix layer takes `o` for OPEN. The hosted EVE drops its own `open` row.
 
 The default keys belong to the command's state owner. The text editor commands
-and their keys, modes and layers are jam tables (`jam/cast/gui.md`); zoom is
+and their keys, modes and layers are jam tables (`jam/cast/gui_basics.md`); zoom is
 EVE's (`map::CommandId`). The first key
 of a Copy or Paste cell is macOS, the second Windows, so `ctrl+c` still sends
 `\x03`. Paste sends the clipboard to the shell, wrapped in the bracketed-paste

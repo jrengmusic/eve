@@ -8,7 +8,7 @@
 | @cmake             | cmake.cast                          |          |
 | @project-info      | ../project-info.md                  |          |
 | @profile-info      | ../profile-info.md                  |          |
-| @modules           | ../../jam/user-modules-info.md      |          |
+| @modules           | ../../jam/modules.md                |          |
 | @juce              | ../../jam/cast/juce.cast            |          |
 | @signing           | signing.md                          |          |
 | @sign              | signing.cast                        |          |

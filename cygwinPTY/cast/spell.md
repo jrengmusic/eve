@@ -6,7 +6,7 @@
 | @code         | ../../../jam/cast/code.cast       |
 | @cmake        | cmake.cast                        |
 | @project-info | ../project-info.md                |
-| @modules      | ../../../jam/user-modules-info.md |
+| @modules      | ../../../jam/modules.md           |
 | @juce         | ../../../jam/cast/juce.cast       |
 | @ProjectInfo  | ../Source/generated/ProjectInfo.h |
 | @CMakeLists   | ../CMakeLists.txt                 |
