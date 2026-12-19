@@ -23,7 +23,6 @@ EVETerminalProcessor::EVETerminalProcessor (juce::AudioProcessor& processorToUse
     , bypass (*model.getRawParameterValue (jam::String::toTag (Id::bypass)))
     , terminalModel (model.getProperties().getOrCreateChildWithName (jam::Identifier::toType (Id::terminal), nullptr))
 {
-    terminalModel.stopAutoFlush();
     jam::ModelLayout::addParameters (
         terminalModel, *jam::MarkdownDocument::getOrCreate (files::parametersLayout), terminalTag);
     const auto* const backgroundParameter { terminalModel.getParameters().getRawValue (terminalTag, Id::background) };
@@ -63,13 +62,6 @@ void EVETerminalProcessor::setState (jam::Properties newState)
 
     stateTree.getParent().removeChild (stateTree, nullptr);
     newState.appendChild (stateTree, nullptr);
-}
-
-void EVETerminalProcessor::flush()
-{
-    const jam::MessageManagerLock messageManagerLock;
-
-    terminalModel.flush();
 }
 
 #if JUCE_WINDOWS
@@ -386,8 +378,6 @@ void EVETerminalProcessor::registerChainEvents()
         });
     chainEvents.at (Id::terminalInput).add (Id::vBlank, [this] (const jam::Identifier&)
     {
-        terminalModel.flush();
-
         if (not jam::PropertyConvert::toBool (terminalModel.getProperties().getProperty (Id::syncOutput)))
             triggerAsyncUpdate();
 
@@ -806,7 +796,6 @@ void EVETerminalProcessor::prepare (jam::TerminalWinsize winsize, int historyCap
     }
 
     ttyResize.submit();
-    flush();
 }
 
 void EVETerminalProcessor::process() noexcept

@@ -39,8 +39,6 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +=============================+=========================================+===========================================+
 | projectDescription          | MSYS2 and Cygwin pty helper of EVE      | Project description, single line          |
 +-----------------------------+-----------------------------------------+-------------------------------------------+
-| banner                      | eve-cygwinPTY                           | Banner artwork, printed at configure time |
-+-----------------------------+-----------------------------------------+-------------------------------------------+
 | minimumVersion              | 3.25                                    | CMake minimum version                     |
 +-----------------------------+-----------------------------------------+-------------------------------------------+
 | juceTargetFunction          | juce_add_console_app                    | JUCE target-creation function             |

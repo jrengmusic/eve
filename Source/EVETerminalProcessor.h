@@ -92,9 +92,6 @@ public:
      */
     void setState (jam::Properties newState);
 
-    /** @brief Takes the message manager lock, then flushes the Model lane to its tree. */
-    void flush();
-
     /**
      * @brief Delivers each command name in the command lane to a callback.
      *

@@ -209,7 +209,10 @@ juce::AudioProcessorEditor* EVEProcessor::createEditor()
 
 void EVEProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    terminalProcessor.flush();
+    {
+        const jam::MessageManagerLock messageManagerLock;
+        jam::ignoreUnused (terminalProcessor.getModel().copyState());
+    }
 
     const auto& document { *jam::MarkdownDocument::getOrCreate (
         files::parametersLayout) };
