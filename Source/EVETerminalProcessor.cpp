@@ -4,19 +4,19 @@
 
 static constexpr int virtualBlockSize { 65536 };
 static constexpr int nullTerminatorBytes { 1 };
-static constexpr int gridEventBytes { static_cast<int> (sizeof (juce::int32)
+static constexpr int gridEventBytes { static_cast<int> (sizeof (int32_t)
                                                         + sizeof (int64_t)) };
 
 static jam::String getDefaultShell()
 {
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     return Id::defaultShellWindows.toString();
 #else
-    return jam::String { juce::SystemStats::getEnvironmentVariable (Id::shellVariable.toString().toJuceString(), Id::defaultShell.toString().toJuceString()) };
+    return jam::SystemStats::getEnvironmentVariable (Id::shellVariable, Id::defaultShell);
 #endif
 }
 
-EVETerminalProcessor::EVETerminalProcessor (juce::AudioProcessor& processorToUse,
+EVETerminalProcessor::EVETerminalProcessor (jam::AudioProcessor& processorToUse,
                                             jam::AudioModel& modelToUse)
     : processor (processorToUse)
     , model (modelToUse)
@@ -33,18 +33,26 @@ EVETerminalProcessor::EVETerminalProcessor (juce::AudioProcessor& processorToUse
     registerChainEvents();
 }
 
-EVETerminalProcessor::~EVETerminalProcessor() = default;
+EVETerminalProcessor::~EVETerminalProcessor()
+{
+    cancelPendingUpdate();
+}
 
 jam::Model& EVETerminalProcessor::getModel() noexcept
 {
     return terminalModel;
 }
 
-#if JAM_USING_PROFILER
-juce::File EVETerminalProcessor::getManifestFile()
+const jam::Model& EVETerminalProcessor::getModel() const noexcept
 {
-    return juce::File::getCurrentWorkingDirectory().getChildFile (
-        juce::JUCEApplicationBase::getCommandLineParameterArray().getReference (0));
+    return terminalModel;
+}
+
+#if JAM_USING_PROFILER
+jam::File EVETerminalProcessor::getManifestFile()
+{
+    return jam::File::getCurrentWorkingDirectory().getChildFile (
+        jam::ApplicationBase::getCommandLineParameterArray().at (0));
 }
 #endif
 
@@ -55,8 +63,16 @@ void EVETerminalProcessor::setState (jam::Properties newState)
 
     if (restored.isValid())
     {
-        jam::Properties::setValuesFrom (stateTree, restored);
-        terminalModel.getParameters().syncAllFromProperties (stateTree);
+        for (const auto child : restored)
+        {
+            if (not stateTree.getChildWithName (child.getType()).isValid())
+                stateTree.appendChild (child.createCopy(), nullptr);
+        }
+
+        if (restored.hasProperty (Id::cwd))
+            terminalModel.setValue (terminalTag, Id::cwd, restored.getProperty (Id::cwd));
+
+        terminalModel.setValuesFrom (restored);
         newState.removeChild (restored, nullptr);
     }
 
@@ -64,35 +80,34 @@ void EVETerminalProcessor::setState (jam::Properties newState)
     newState.appendChild (stateTree, nullptr);
 }
 
-#if JUCE_WINDOWS
-juce::File EVETerminalProcessor::getRuntime (std::string_view program)
+#if JAM_WINDOWS
+jam::File EVETerminalProcessor::getRuntime (std::string_view program)
 {
-    const auto programText { jam::String { program }.toJuceString() };
-    const std::array<juce::File, 2> runtimes {
-        { juce::File { jam::ParameterManager::getInstance()->getDefaultValueForSettings (
-              jam::String::toTag (Id::msysRuntime), Id::defaultMsysRuntime).toJuceString() },
-         juce::File { jam::ParameterManager::getInstance()->getDefaultValueForSettings (
-              jam::String::toTag (Id::cygwinRuntime), Id::defaultCygwinRuntime).toJuceString() } }
+    const std::array<jam::File, 2> runtimes {
+        { jam::File { jam::ParameterManager::getInstance()->getDefaultValueForSettings (
+              jam::String::toTag (Id::msysRuntime), Id::defaultMsysRuntime) },
+         jam::File { jam::ParameterManager::getInstance()->getDefaultValueForSettings (
+              jam::String::toTag (Id::cygwinRuntime), Id::defaultCygwinRuntime) } }
     };
     const auto runtime { std::find_if (runtimes.begin(),
                                        runtimes.end(),
-                                       [&programText] (const juce::File& file)
+                                       [program] (const jam::File& file)
                                        {
-                                           return juce::File::isAbsolutePath (programText)
-                                                  and juce::File { programText }
+                                           return jam::File::isAbsolutePath (program)
+                                                  and jam::File { program }
                                                           .getParentDirectory()
                                                           .getChildFile (file.getFileName())
                                                           .existsAsFile();
                                        }) };
 
-    return runtime != runtimes.end() ? *runtime : juce::File {};
+    return runtime != runtimes.end() ? *runtime : jam::File {};
 }
 #endif
 
 std::unique_ptr<jam::TerminalTTY>
-EVETerminalProcessor::createTTY (std::string_view program, const juce::File& directory)
+EVETerminalProcessor::createTTY (std::string_view program, const jam::File& directory)
 {
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     const auto runtime { getRuntime (program) };
     std::unique_ptr<jam::TerminalTTY> platformTTY;
 
@@ -335,9 +350,9 @@ void EVETerminalProcessor::setGridEvents()
             for (int offset { 0 }; offset < size; offset += gridEventBytes)
             {
                 const auto index { static_cast<size_t> (
-                    juce::ByteOrder::littleEndianInt (data + offset)) };
+                    jam::ByteOrder::littleEndianInt (data + offset)) };
                 const auto line { static_cast<int64_t> (
-                    juce::ByteOrder::littleEndianInt64 (data + offset + sizeof (juce::int32))) };
+                    jam::ByteOrder::littleEndianInt64 (data + offset + sizeof (int32_t))) };
 
                 listUpdates.at (index) (lists, line);
             }
@@ -378,7 +393,7 @@ void EVETerminalProcessor::registerChainEvents()
         });
     chainEvents.at (Id::terminalInput).add (Id::vBlank, [this] (const jam::Identifier&)
     {
-        if (not jam::PropertyConvert::toBool (terminalModel.getProperties().getProperty (Id::syncOutput)))
+        if (not terminalModel.getParameters().load<bool> (terminalTag, Id::syncOutput))
             triggerAsyncUpdate();
 
 #if JAM_USING_PROFILER
@@ -432,12 +447,12 @@ void EVETerminalProcessor::setOpenCommand (std::string_view command, std::string
     jam::Codec::Utf8::appendEncoded (line, Chars::space);
     ShellIntegration::appendPath (line, jam::PropertyConvert::toString (terminalModel.getProperties().getProperty (Id::shell)), path);
     jam::Codec::Utf8::appendEncoded (line, Chars::carriageReturn);
-    addInput (line.data(), line.length());
+    addInput (line.data(), static_cast<int> (line.size()));
 }
 
 void EVETerminalProcessor::setFinderReport (int status, std::string_view key, std::string_view selection)
 {
-    juce::MemoryOutputStream reply;
+    jam::MemoryOutputStream reply;
     jam::TerminalProcessor::setFinderReport (status, key, selection, reply);
     addInput (static_cast<const char*> (reply.getData()), static_cast<int> (reply.getDataSize()));
 }
@@ -501,8 +516,7 @@ void EVETerminalProcessor::copyToClipboard (int64_t image)
                        *terminalModel.getParameters().getRawValue (terminalTag, Id::imageIndex),
                        [] (const void* data, size_t size, jam::ImageEncoding)
                        {
-                           juce::SystemClipboard::copyTextToClipboard (juce::String::fromUTF8 (
-                               static_cast<const char*> (data), static_cast<int> (size)));
+                           jam::SystemClipboard::copyTextToClipboard (std::string_view { static_cast<const char*> (data), size });
                        });
 
     terminalModel.storeValue (terminalTag, Id::heldImage, static_cast<int64_t> (heldImage));
@@ -532,7 +546,7 @@ void EVETerminalProcessor::prepare()
     {
         if (tty == nullptr)
         {
-            const auto vblankMilliseconds { juce::RelativeTime::seconds (
+            const auto vblankMilliseconds { jam::RelativeTime::seconds (
                                                 1.0 / jam::CpuGraphicsEngine::getRefreshRateHz())
                                                 .inSeconds()
                                             * 1000.0 };
@@ -566,7 +580,7 @@ void EVETerminalProcessor::prepare()
 
 void EVETerminalProcessor::start()
 {
-    device.start (this);
+    device.start (*this);
     device.requestProcess();
 }
 
@@ -583,12 +597,12 @@ void EVETerminalProcessor::audioDeviceIOCallbackWithContext (
     float* const*,
     int,
     int,
-    const juce::AudioIODeviceCallbackContext&)
+    const jam::AudioIODeviceCallbackContext&)
 {
     process();
 }
 
-void EVETerminalProcessor::audioDeviceAboutToStart (juce::AudioIODevice*)
+void EVETerminalProcessor::audioDeviceAboutToStart (jam::AudioIODevice&)
 {
     {
 #if JAM_USING_PROFILER
@@ -613,12 +627,12 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
                                ->getUserSettings()
                                .getParentDirectory()
                                .getParentDirectory()
-                               .getChildFile (files::shellIntegrationDirectory.toString().toJuceString()) };
+                               .getChildFile (files::shellIntegrationDirectory.toString()) };
 
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::ttyOpen };
 
-    if (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+    if (processor.wrapperType == jam::AudioProcessor::WrapperType::standalone)
     {
         const auto profilerTable { getProfilerTable() };
         const auto program { jam::PropertyConvert::toString (profilerTable.getProperty (jam::Identifier::toType (Id::shell))) };
@@ -633,17 +647,16 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
                                        jam::PropertyConvert::toString (profilerTable.getProperty (jam::Identifier::toType (Id::args))),
                                        jam::Strings::getView (getManifestFile().getParentDirectory().getFullPathName())) };
 
-        const auto startUrl { jam::String { juce::URL { getManifestFile().getParentDirectory() }.toString (
-            false) } };
+        const auto startUrl { jam::URL { getManifestFile().getParentDirectory() }.toString (false) };
 
         terminalModel.storeValue (terminalTag,
                           Id::cwd,
                           startUrl.data(),
-                          startUrl.length());
+                          static_cast<int> (startUrl.size()));
         terminalModel.storeValue (terminalTag,
                           Id::shell,
                           program.data(),
-                          program.length());
+                          static_cast<int> (program.size()));
 
         if (not isOpen)
         {
@@ -660,14 +673,14 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
             jam::String::charToString (Chars::space), 1) };
         ShellIntegration::addShellScripts (directory);
 
-        const juce::URL cwd { jam::PropertyConvert::toString (terminalModel.getProperties().getProperty (Id::cwd)).toJuceString() };
+        const jam::URL cwd { jam::PropertyConvert::toString (terminalModel.getProperties().getProperty (Id::cwd)) };
         const auto startDirectory { cwd.isLocalFile() ? cwd.getLocalFile()
                                                       : ShellIntegration::getStartDirectory() };
-        const auto startUrl { jam::String { juce::URL { startDirectory }.toString (false) } };
+        const auto startUrl { jam::URL { startDirectory }.toString (false) };
         terminalModel.storeValue (terminalTag,
                           Id::cwd,
                           startUrl.data(),
-                          startUrl.length());
+                          static_cast<int> (startUrl.size()));
 
         const auto openShell {
             [this, maximumPeriodMilliseconds, winsize, &directory, &startDirectory] (
@@ -687,7 +700,7 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
         } };
 
         const auto isOpen { openShell (program, arguments) };
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
         const std::array<jam::String, 2> fallbackShells { Id::powershellProgram.toString(),
                                                           Id::commandPromptProgram.toString() };
 #else
@@ -708,11 +721,11 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
         terminalModel.storeValue (terminalTag,
                           Id::shell,
                           runningShell.data(),
-                          runningShell.length());
+                          static_cast<int> (runningShell.size()));
         terminalModel.storeValue (terminalTag,
                           Id::shellNotFound,
                           missingShell.data(),
-                          missingShell.length());
+                          static_cast<int> (missingShell.size()));
 
         if (not isOpen and not isFallbackOpen)
         {
@@ -725,14 +738,14 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
 #if JAM_USING_PROFILER
 jam::Properties EVETerminalProcessor::getProfilerTable() const
 {
-    juce::File manifestFile;
+    jam::File manifestFile;
 
-    if (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+    if (processor.wrapperType == jam::AudioProcessor::WrapperType::standalone)
         manifestFile = getManifestFile();
     else
         dynamic_cast<const jam::ENAXClientExtensions&> (processor).applyRule (
             Id::manifestFile,
-            [] (juce::File&)
+            [] (jam::File&)
             {
             },
             manifestFile);

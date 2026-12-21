@@ -47,8 +47,6 @@
 +-----------------------+----------------------------------+-------------+
 | standaloneShutdown    | `standaloneShutdown`             |             |
 +-----------------------+----------------------------------+-------------+
-| graphicsEngine        | `graphicsEngine`                 |             |
-+-----------------------+----------------------------------+-------------+
 | processorPrepare      | `processorPrepare`               |             |
 +-----------------------+----------------------------------+-------------+
 | processorRelease      | `processorRelease`               |             |
@@ -118,7 +116,7 @@
 @brief EVE command-id to command-name map.
 
 Maps each command-id ordinal to the command name a config `keys` row uses.
-The key is the juce::CommandID; the value is the row key.
+The key is the jam::CommandID; the value is the row key.
 ```
 
 +-----------+-----------+-------------+

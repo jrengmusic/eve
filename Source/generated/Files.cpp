@@ -14,7 +14,7 @@
                          FOR YOUR EYES ONLY, DO NOT EDIT
 ********************************************************************************/
 
-#include <JuceHeader.h>
+#include <jam.h>
 #include "Files.h"
 
 namespace files
@@ -32,7 +32,7 @@ namespace files
     const jam::Identifier settingsLayout             { "SettingsLayout.html" };
     const jam::Identifier parametersLayout           { "parameters.md" };
     const jam::Identifier profileReport              { "profile.md" };
-    const jam::Identifier markdownSettingsDirectory  { JUCE_STRINGIFY (CAST_CONFIG_DIRECTORY) };
+    const jam::Identifier markdownSettingsDirectory  { JAM_STRINGIFY (CAST_CONFIG_DIRECTORY) };
     const jam::Identifier markdownSettingsFileName   { "eve/display.md" };
     const jam::Identifier standaloneSettingsFileName { "EVE.settings" };
     const jam::Identifier upNormal                   { "up_normal.svg" };

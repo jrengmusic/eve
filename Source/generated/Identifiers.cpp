@@ -14,7 +14,7 @@
                          FOR YOUR EYES ONLY, DO NOT EDIT
 ********************************************************************************/
 
-#include <JuceHeader.h>
+#include <jam.h>
 #include "Identifiers.h"
 
 namespace Id
@@ -43,7 +43,6 @@ namespace Id
     const jam::Identifier processorReset        { "processorReset" };
     const jam::Identifier standaloneInitialise  { "standaloneInitialise" };
     const jam::Identifier standaloneShutdown    { "standaloneShutdown" };
-    const jam::Identifier graphicsEngine        { "graphicsEngine" };
     const jam::Identifier processorPrepare      { "processorPrepare" };
     const jam::Identifier processorRelease      { "processorRelease" };
     const jam::Identifier processorDelete       { "processorDelete" };

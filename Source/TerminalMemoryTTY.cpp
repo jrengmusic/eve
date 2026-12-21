@@ -14,7 +14,7 @@ TerminalMemoryTTY::~TerminalMemoryTTY()
 
 bool TerminalMemoryTTY::open (const jam::SerialContext*, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, std::string_view shell,
                               std::string_view args, std::string_view workingDirectory,
-                              const juce::StringPairArray& environment)
+                              const jam::HashMap<jam::String, jam::String>& environment)
 {
     EXPECT (onBytesReady != nullptr);
 
@@ -38,6 +38,7 @@ bool TerminalMemoryTTY::open (const jam::SerialContext*, double maximumPeriodMil
     {
 #if JAM_USING_PROFILER
         if (auto* profiler { jam::Profiler::getInstance() }; profiler != nullptr)
+        {
             profiler->drain();
             profiler->clear();
         }

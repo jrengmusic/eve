@@ -1,15 +1,18 @@
 #pragma once
 #include "EVETerminalProcessor.h"
 
+/**
+ * @brief Plugin entry of EVE. It owns the state, the terminal chain and the settings, and it gives the host an effect that passes audio through.
+ *
+ * The terminal chain runs on its own clock, so the audio thread never waits for the terminal.
+ */
 class EVEProcessor
-    : public juce::AudioProcessor
-#if JucePlugin_Enable_ARA
-    , public juce::AudioProcessorARAExtension
-#endif
+    : public jam::AudioProcessor
     , public jam::ENAXClientExtensions
     , private jam::Properties::Listener
 {
 public:
+    /** @brief Fills the state tree from the layout and the settings, gives the instance its UUID, and joins the listeners of the state tree. */
     EVEProcessor();
     /**
      * @brief Removes the processor and the connection from the listeners of the model state.
@@ -38,42 +41,51 @@ public:
      */
     void releaseResources() override;
 
-#ifndef JucePlugin_PreferredChannelConfigurations
+    /**
+     * @brief Accepts mono or stereo, with the same layout on the input and the output.
+     * @param layouts Layout that the host asks for.
+     * @return `true` when the layout is accepted.
+     */
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-#endif
 
-    bool supportsDoublePrecisionProcessing() const override;
-
-    template<typename SampleType>
-    void process (juce::AudioBuffer<SampleType>& buffer);
-
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    void processBlock (juce::AudioBuffer<double>&, juce::MidiBuffer&) override;
-
-    bool hasEditor() const override;
-
-    const juce::String getName() const override;
-
-    bool acceptsMidi() const override;
-    bool producesMidi() const override;
-    bool isMidiEffect() const override;
-    double getTailLengthSeconds() const override;
-
-    int getNumPrograms() override;
-    int getCurrentProgram() override;
-    void setCurrentProgram (int index) override;
-    const juce::String getProgramName (int index) override;
-    void changeProgramName (int index, const juce::String& newName) override;
+    /** @brief Returns `true`, because process() takes both sample types. */
+    bool supportsDoublePrecisionProcessing() const noexcept override;
 
     /**
-     * @brief Writes the model state to @p destData, so a host can restore it.
-     *
-     * The call flushes the terminal Model to its tree first, so the `terminal` child holds the current state.
-     * It then removes the model rows that `parameters.md` marks runtime, and the `gridStarts` child, from the state that it writes.
-     *
-     * @param destData  Block that receives the state bytes.
+     * @brief Passes the input through, and clears each output channel that has no input. It runs on the audio thread.
+     * @tparam SampleType `float` or `double`.
+     * @param buffer Audio of the block.
      */
-    void getStateInformation (juce::MemoryBlock& destData) override;
+    template<typename SampleType>
+    void process (jam::AudioBuffer<SampleType>& buffer);
+
+    /** @brief Runs process() on a `float` block. The MIDI messages are not used. */
+    void processBlock (jam::AudioBuffer<float>&, jam::MidiBuffer&) override;
+    /** @brief Runs process() on a `double` block. The MIDI messages are not used. */
+    void processBlock (jam::AudioBuffer<double>&, jam::MidiBuffer&) override;
+
+    /** @brief Returns `true`, because the terminal needs a view. */
+    bool hasEditor() const noexcept override;
+
+    /** @brief Returns the project name. */
+    jam::String getName() const override;
+
+    /** @brief Returns `false`. The keys come from the view, not from MIDI. */
+    bool acceptsMidi() const noexcept override;
+    /** @brief Returns `false`. */
+    bool producesMidi() const noexcept override;
+    /** @brief Returns 0, because the audio path has no delay. */
+    double getTailLengthSeconds() const noexcept override;
+
+    /**
+     * @brief Returns the model state as bytes, so a host can restore it.
+     *
+     * The `terminal` child takes the values of a copy of the terminal Model, which holds the values that the Model has not flushed yet.
+     * The call removes the model rows that `parameters.md` marks runtime, and the `gridStarts` child, from the state that it writes.
+     *
+     * @return The state bytes.
+     */
+    jam::MemoryBlock getStateInformation() const override;
 
     /**
      * @brief Restores the model state from host data.
@@ -91,10 +103,11 @@ public:
     EVETerminalProcessor& getTerminalProcessor() noexcept;
 
     /** @brief Returns the bypass parameter of the model, for the host. */
-    juce::AudioProcessorParameter* getBypassParameter() const override;
+    jam::AudioProcessorParameter* getBypassParameter() const noexcept override;
 
 private:
-    juce::AudioProcessorEditor* createEditor() override;
+    /** @brief Returns a new `EVEView` on the model and the layout. The caller owns it. */
+    std::unique_ptr<jam::AudioProcessorEditor> createEditor() override;
 
     /**
      * @brief Passes a changed model row to the host display or to the terminal chain.
@@ -109,6 +122,11 @@ private:
      * @param property  Property that changed.
      */
     void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
+    /**
+     * @brief Joins the listeners of the new state tree after a state restore, because a listener belongs to the tree that it joined.
+     * @param tree State tree after the redirect.
+     */
+    void propertiesRedirected (jam::Properties& tree) override;
 
     Generated generated;
 
@@ -119,8 +137,8 @@ private:
     std::optional<jam::Profiler::Zone> processorLayout { std::in_place, Id::processorLayout };
 #endif
 
-#if JUCE_DEBUG
-    jam::Logger logger { jam::File { jam::String { jam::File::getDebugLog().getFullPathName() } } };
+#if JAM_DEBUG
+    jam::Logger logger { jam::File::getDebugLog() };///< Debug log of a debug build. `LOG` writes to its file.
 #endif
 
     jam::PluginEditorLayout layout {
@@ -135,6 +153,7 @@ private:
     };
 
     jam::ParameterManager parameterManager {
+        jam::String { ProjectInfo::projectName },
         files::markdownSettingsDirectory,
         files::markdownSettingsFileName,
         &jam::SettingsDocument<jam::ConfigDocument>::getSettingsValue,
@@ -148,19 +167,20 @@ private:
 
     jam::SharedInstance<jam::StyleManager> styleManager;
 
+    /** @brief Terminal chain. It is declared after model, so it is destroyed before the model that it writes to. */
     EVETerminalProcessor terminalProcessor { *this, model };
 
     /**
      * @brief Client connection to the server of END. It carries the model state of this plugin.
      *
      * The connection is declared after model, so it is destroyed before model. The constructor adds it as a listener of
-     * model.state. setStateInformation() restores through jam::AudioModel::setState(), whose APVTS replaceState() assigns
-     * a new root to model.state. That assignment redirects the root, and the connection, as a listener, adopts it.
+     * the state tree. setStateInformation() restores through jam::AudioModel::setState(), which redirects the state tree to a new
+     * root. The redirect tells each listener, and the connection adopts the new root.
      * The constructor runs the server rule of the ENAX extensions, which connects the connection. That rule is registered
      * only under END.
      */
     jam::PropertiesConnection connection { model.getProperties() };
 
     //==============================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EVEProcessor)
+    JAM_DECLARE_NON_COPYABLE (EVEProcessor)
 };

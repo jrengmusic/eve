@@ -4,6 +4,9 @@ cmake_minimum_required(VERSION :::minimumVersion:::)
 set(CMAKE_CXX_STANDARD :::cxxStandard:::)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_OBJCXX_STANDARD :::cxxStandard:::)
+set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+set(CMAKE_OBJCXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE INTERNAL "")
 
 cmake_host_system_information(RESULT CAST_TOTAL_MEMORY QUERY TOTAL_PHYSICAL_MEMORY)
@@ -25,8 +28,6 @@ if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES ":::architecture:::" CACHE STRING "macOS architectures")
 elseif(WIN32)
     set(CMAKE_MSVC_RUNTIME_LIBRARY :::msvcRuntime:::)
-    set(CMAKE_RC_FLAGS "/C65001")
-    set(CMAKE_NINJA_CMCLDEPS_RC OFF)
 endif()
 
 project(:::targetName:::
@@ -34,6 +35,10 @@ project(:::targetName:::
     LANGUAGES C CXX
     DESCRIPTION ":::projectDescription:::"
 )
+
+if(APPLE)
+    enable_language(OBJC OBJCXX)
+endif()
 
 find_program(CAST_CCACHE ccache NO_CACHE REQUIRED)
 get_property(CAST_LANGUAGES GLOBAL PROPERTY ENABLED_LANGUAGES)
@@ -55,6 +60,12 @@ set(CMAKE_C_FLAGS_RELEASE "")
 set(CMAKE_CXX_FLAGS_RELEASE "")
 set(CMAKE_C_FLAGS_DEBUG "")
 set(CMAKE_CXX_FLAGS_DEBUG "")
+if(APPLE)
+    set(CMAKE_OBJC_FLAGS_RELEASE "")
+    set(CMAKE_OBJCXX_FLAGS_RELEASE "")
+    set(CMAKE_OBJC_FLAGS_DEBUG "")
+    set(CMAKE_OBJCXX_FLAGS_DEBUG "")
+endif()
 
 if(APPLE)
     set(CAST_RELEASE_COMPILE_FLAGS
@@ -94,55 +105,25 @@ elseif(WIN32)
     endif()
 endif()
 
-set(CAST_JUCE_PATH ":::jucePath:::")
-set(CAST_USER_MODULE_PATH ":::userModulePath:::")
+set(CAST_MODULE_PATH ":::modulePath:::")
 
-set(CAST_JUCE_VERSION :::juceVersion:::)
-
-:::patched-juce:::
+find_package(Threads REQUIRED)
 
 :::[list]:::
 
-message(STATUS "CAST: user modules added from :::userModulePath:::")
+:::[list]:::
 
-:::juceTargetFunction:::(${PROJECT_NAME}
-    PRODUCT_NAME ":::productName:::"
-    VERSION :::versionString:::
-    BUILD_VERSION ":::buildVersion:::"
-    BUNDLE_ID ":::bundleIdentifier:::"
-    COMPANY_NAME :::companyName:::
-    COMPANY_COPYRIGHT ":::companyCopyright:::"
-    COMPANY_WEBSITE :::productWebsite:::
-    COMPANY_EMAIL :::companyEmail:::
-    DOCUMENT_EXTENSIONS :::documentExtensions:::
-    NEEDS_CURL :::needsCurl:::
-    NEEDS_WEB_BROWSER :::needsWebBrowser:::
-    NEEDS_WEBVIEW2 :::needsWebview2:::
-    NEEDS_STORE_KIT :::needsStoreKit:::
-)
+:::module-libraries:::
 
-juce_generate_juce_header(${PROJECT_NAME})
+message(STATUS "CAST: user modules added from :::modulePath:::")
+
+:::console-app:::
 
 file(GLOB_RECURSE CAST_SOURCE_FILES CONFIGURE_DEPENDS
 :::[list]:::
 )
 
 target_sources(${PROJECT_NAME} PRIVATE ${CAST_SOURCE_FILES})
-
-target_precompile_headers(${PROJECT_NAME} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:<:::precompiledHeader:::$<ANGLE-R>>")
-
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    target_compile_options(${PROJECT_NAME} PRIVATE "SHELL:-Xclang -fno-pch-timestamp")
-endif()
-
-file(GLOB CAST_MODULE_SOURCES
-    "${CAST_JUCE_PATH}/modules/*/*.cpp"
-    "${CAST_JUCE_PATH}/modules/*/*.mm"
-    ":::userModulePath:::/*/*.cpp"
-    ":::userModulePath:::/*/*.mm"
-)
-
-set_source_files_properties(${CAST_MODULE_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 target_compile_definitions(${PROJECT_NAME} PUBLIC
     CAST_COMMIT="${CAST_COMMIT_HASH}"
@@ -153,26 +134,14 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 :::[list]:::
 )
 
+:::app-header:::
+
 target_link_libraries(${PROJECT_NAME}
     PRIVATE
 :::[list]:::
-:::[list]:::
-    PUBLIC
-        juce::juce_recommended_config_flags
 )
 
-if(MSVC)
-    set_source_files_properties(
-        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
-        PROPERTIES COMPILE_FLAGS "/wd4005 /wd4804"
-    )
-else()
-    set_source_files_properties(
-        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.cpp"
-        "${CAST_USER_MODULE_PATH}/jam_graphics/jam_graphics_FreeType.mm"
-        PROPERTIES COMPILE_FLAGS "-Wno-macro-redefined"
-    )
-endif()
+:::[list]:::
 
 target_compile_options(${PROJECT_NAME} PRIVATE
     $<$<CONFIG:Release>:${CAST_RELEASE_COMPILE_FLAGS}>
@@ -238,10 +207,6 @@ message(STATUS "━━━━━━━━━━━━━━━━━━━━━�
 
 ```link
 :::name:::
-```
-
-```module
-juce_add_module(":::root:::/:::name:::"):::[description]:::
 ```
 
 ```glob-pattern

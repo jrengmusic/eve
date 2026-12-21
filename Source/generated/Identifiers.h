@@ -47,7 +47,6 @@ extern const jam::Identifier swapPrepare;
 extern const jam::Identifier processorReset;
 extern const jam::Identifier standaloneInitialise;
 extern const jam::Identifier standaloneShutdown;
-extern const jam::Identifier graphicsEngine;
 extern const jam::Identifier processorPrepare;
 extern const jam::Identifier processorRelease;
 extern const jam::Identifier processorDelete;
@@ -90,7 +89,7 @@ namespace map
  * @brief EVE command-id to command-name map.
  *
  * Maps each command-id ordinal to the command name a config `keys` row uses.
- * The key is the juce::CommandID; the value is the row key.
+ * The key is the jam::CommandID; the value is the row key.
  */
 struct CommandId : public jam::Bimap<int, jam::Identifier>
 {

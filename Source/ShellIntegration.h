@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 #include "generated/Generated.h"
 
 /**
@@ -16,21 +16,21 @@ public:
      * @brief Returns the folder where the shell starts.
      * @return Folder from the `startDirectory` setting. The default is `~`.
      */
-    static juce::File getStartDirectory();
+    static jam::File getStartDirectory();
 
     /**
      * @brief Writes the integration scripts into a folder.
      *
-     * When the `shellIntegration` setting is off, the call does nothing.
-     * Otherwise the call creates the folder and its `zsh` subfolder when they are absent.
+     * The call creates the folder when it is absent. When the `shellIntegration` setting is off, it writes nothing else.
+     * Otherwise the call creates the `zsh` subfolder when it is absent.
      * It writes the zsh environment file and the zsh integration file into the `zsh` subfolder.
      * It writes the bash script, the PowerShell script and the shell command file into the folder, and it sets the execute permission of the shell command file. It replaces files that exist.
      *
      * @param directory  Folder that receives the scripts.
      */
-    static void addShellScripts (const juce::File& directory);
+    static void addShellScripts (const jam::File& directory);
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     /**
      * @brief Unpacks the cygwin PTY helper archive into a folder, unless the folder already holds the helper.
      *
@@ -42,7 +42,7 @@ public:
      * @param directory  Folder that receives the unpacked files.
      * @return           Helper executable named by the first entry of the archive. An empty File when no archive resource exists or the unpack fails.
      */
-    static juce::File getOrCreateCygwinPty (const juce::File& directory);
+    static jam::File getOrCreateCygwinPty (const jam::File& directory);
 #endif
 
     /**
@@ -57,7 +57,7 @@ public:
      * @param directory  Folder that holds the integration scripts.
      * @return           Variables for the shell, in addition to the environment of the parent.
      */
-    static juce::StringPairArray getShellEnvironment (std::string_view shell, const juce::File& directory);
+    static jam::HashMap<jam::String, jam::String> getShellEnvironment (std::string_view shell, const jam::File& directory);
 
     /**
      * @brief Returns the command-line arguments of the shell.
@@ -70,7 +70,7 @@ public:
      * @param directory  Folder that holds the integration scripts.
      * @return           Space-separated arguments for the shell. The string is empty when the shell needs none, or when the setting is off.
      */
-    static jam::String getShellArguments (std::string_view shell, const juce::File& directory);
+    static jam::String getShellArguments (std::string_view shell, const jam::File& directory);
 
     /**
      * @brief Appends a file path to a command line, quoted for the shell.
@@ -100,7 +100,7 @@ private:
      */
     static bool isShellIntegrated();
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     /**
      * @brief Unpacks one archive resource into a folder, or reuses the helper that the folder holds.
      *
@@ -109,6 +109,6 @@ private:
      * @param isOffloaded   `true` when the stamp matches the build hash. With the helper present, the call skips the unpack.
      * @return              Helper executable named by the first entry of the archive. An empty File when the unpack fails.
      */
-    static juce::File getOrCreateCygwinPty (const char* resourceName, const juce::File& directory, bool isOffloaded);
+    static jam::File getOrCreateCygwinPty (const char* resourceName, const jam::File& directory, bool isOffloaded);
 #endif
 };

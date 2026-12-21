@@ -1,4 +1,5 @@
 #pragma once
+#include <jam.h>
 
 /**
  * @brief Window size that the session fills from jam::TerminalWinsize.
@@ -42,7 +43,7 @@ public:
      *
      * @param file  Runtime DLL to load.
      */
-    explicit Runtime (const juce::File& file);
+    explicit Runtime (const jam::File& file);
 
     /**
      * @brief Tells whether every function pointer is bound.
@@ -58,8 +59,8 @@ public:
      */
     int (*openpty) (int*, int*, char*, const void*, const Winsize*) { nullptr };   ///< Binds `openpty`, which opens a pseudo terminal pair with a start size.
     int (*ioctl) (int, int, ...) { nullptr };   ///< Binds `ioctl`, which sets the controlling terminal and the window size of a pseudo terminal.
-    juce::int64 (*read) (int, void*, size_t) { nullptr };   ///< Binds `read`, which reads from a file descriptor.
-    juce::int64 (*write) (int, const void*, size_t) { nullptr };   ///< Binds `write`, which writes to a file descriptor.
+    int64_t (*read) (int, void*, size_t) { nullptr };   ///< Binds `read`, which reads from a file descriptor.
+    int64_t (*write) (int, const void*, size_t) { nullptr };   ///< Binds `write`, which writes to a file descriptor.
     int (*close) (int) { nullptr };   ///< Binds `close`, which closes a file descriptor.
     int (*dup) (int) { nullptr };   ///< Binds `dup`, which duplicates a file descriptor.
     int (*dup2) (int, int) { nullptr };   ///< Binds `dup2`, which duplicates a file descriptor onto a given number.
@@ -78,5 +79,5 @@ public:
 
 private:
     /** @brief The loaded runtime DLL. It stays open while the object lives. */
-    juce::DynamicLibrary library;
+    jam::DynamicLibrary library;
 };

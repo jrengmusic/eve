@@ -1,7 +1,5 @@
 #include "Session.h"
 
-static constexpr int paddingSize { 32768 };
-
 class RuntimePadding
 {
 public:
@@ -11,6 +9,7 @@ public:
     }
 
 private:
+    static constexpr int paddingSize { 32768 };
     std::array<char, paddingSize> padding;
 };
 
@@ -22,29 +21,46 @@ extern "C" DWORD cygwinPTYCRTStartup (LPVOID environmentBlock)
     return mainCRTStartup (environmentBlock);
 }
 
-int main (int argc, char* argv[])
+int main()
 {
     static constexpr int firstShellArgument { 5 };
-    jassert (argc > firstShellArgument);
-    auto runtime { std::make_unique<const Runtime> (juce::File (argv[1])) };
+    auto arguments (jam::ChildProcess::getArguments (jam::Codec::Utf16::fromWideString (GetCommandLineW())));
+    EXPECT (arguments.size() > firstShellArgument);
+    const jam::File file { arguments.getView (1) };
+    const Runtime runtime { file };
+    EXPECT (runtime.isLoaded());
 
-    if (runtime->isLoaded())
+    if (runtime.isLoaded())
     {
-        std::function<void()> messageLoop { [&runtime, argv]
+        jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void()> messageLoop { [&runtime, &arguments]
         {
-            juce::ScopedJuceInitialiser_GUI juceInitialiser;
-            Session session { *runtime, reinterpret_cast<HANDLE> (static_cast<uintptr_t> (juce::String (argv[2]).getLargeIntValue())), juce::String (argv[3]).getLargeIntValue(), juce::String (argv[4]).getIntValue(), juce::StringArray (argv + firstShellArgument) };
-            juce::MessageManager::getInstance()->runDispatchLoop();
+            const auto sizeHandle { reinterpret_cast<HANDLE> (static_cast<uintptr_t> (jam::String { arguments.getView (2) }.getLargeIntValue())) };
+            const auto packedWinsize { jam::String { arguments.getView (3) }.getLargeIntValue() };
+            const auto newBufferSize { jam::String { arguments.getView (4) }.getIntValue() };
+            arguments.removeRange (0, firstShellArgument);
+
+            jam::MessageManager::resetShutdownState();
+            auto* messageManager { jam::MessageManager::getInstance() };
+            messageManager->setCurrentThreadAsMessageThread();
+
+            {
+                Session session { runtime, sizeHandle, packedWinsize, newBufferSize, std::move (arguments) };
+                messageManager->runDispatchLoop();
+            }
+
+            jam::Timer::deleteInstance();
+            jam::DeletedAtShutdown::deleteAll();
+            jam::MessageManager::deleteInstance();
         } };
         void* messageThread { nullptr };
-        [[maybe_unused]] const auto isCreated { runtime->pthreadCreate (&messageThread, nullptr, [] (void* loop) -> void*
+        [[maybe_unused]] const auto isCreated { runtime.pthreadCreate (&messageThread, nullptr, [] (void* loop) -> void*
         {
-            (*static_cast<std::function<void()>*> (loop)) ();
+            (*static_cast<decltype (messageLoop)*> (loop)) ();
             return nullptr;
-        }, &messageLoop) };
-        jassert (isCreated == 0);
-        runtime->pthreadJoin (messageThread, nullptr);
+        }, &messageLoop) == 0 };
+        EXPECT (isCreated);
+        runtime.pthreadJoin (messageThread, nullptr);
     }
 
-    return 0;
+    return runtime.isLoaded() ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -1,20 +1,22 @@
-#if JucePlugin_Build_Standalone
+#if JAM_PLUGIN_BUILD_STANDALONE
 #include "EVEStandaloneApp.h"
+#if JAM_USING_PROFILER
 #include "EVETerminalProcessor.h"
+#endif
 
-EVEStandaloneApp::MainWindow::MainWindow (std::unique_ptr<juce::Component> editor, std::string_view name)
-    : jam::Window (std::make_unique<jam::JuceComponent> (std::move (editor)), name, false, true)
+EVEStandaloneApp::MainWindow::MainWindow (std::unique_ptr<jam::AudioProcessorEditor> editor, std::string_view name)
+    : jam::Window (std::move (editor), name, false, true)
 {
-    EXPECT (getEditor() != nullptr);
+    auto* constrainer { dynamic_cast<jam::ComponentBoundsConstrainer*> (getContentComponent()) };
+    EXPECT (constrainer != nullptr);
 
+    setConstrainer (constrainer);
     setVisible (true);
 }
 
 EVEStandaloneApp::MainWindow::~MainWindow()
 {
-    getEditor()->processor.editorBeingDeleted (getEditor());
-
-    clearContentComponent();
+    setConstrainer (nullptr);
 }
 
 void EVEStandaloneApp::MainWindow::focusGained (FocusChangeType)
@@ -24,62 +26,51 @@ void EVEStandaloneApp::MainWindow::focusGained (FocusChangeType)
 
 void EVEStandaloneApp::MainWindow::resizeStart()
 {
-    getEditor()->getConstrainer()->resizeStart();
+    getConstrainer()->resizeStart();
 }
 
 void EVEStandaloneApp::MainWindow::resizeEnd()
 {
-    getEditor()->getConstrainer()->resizeEnd();
+    getConstrainer()->resizeEnd();
 }
 
-juce::AudioProcessorEditor* EVEStandaloneApp::MainWindow::getEditor() const noexcept
+const jam::String EVEStandaloneApp::getApplicationName()
 {
-    return dynamic_cast<juce::AudioProcessorEditor*> (&static_cast<jam::JuceComponent*> (getContentComponent())->getContent());
+    return jam::String { ProjectInfo::projectName };
 }
 
-const juce::String EVEStandaloneApp::getApplicationName()
+const jam::String EVEStandaloneApp::getApplicationVersion()
 {
-    return ProjectInfo::projectName;
+    return jam::String { ProjectInfo::versionString };
 }
 
-const juce::String EVEStandaloneApp::getApplicationVersion()
-{
-    return ProjectInfo::versionString;
-}
-
-bool EVEStandaloneApp::moreThanOneInstanceAllowed()
-{
-    return true;
-}
-
-void EVEStandaloneApp::initialise (const juce::String&)
+void EVEStandaloneApp::initialise (const jam::String&)
 {
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::standaloneInitialise };
 #endif
-    {
-#if JAM_USING_PROFILER
-        const jam::Profiler::Zone engineZone { Id::graphicsEngine };
-#endif
-        jam::CpuGraphicsEngine::getOrCreate();
-    }
 
-    processor = juce::createPluginFilterOfType (juce::AudioProcessor::wrapperType_Standalone);
+    processor = jam::createPluginFilterOfType (jam::AudioProcessor::WrapperType::standalone);
 
-    juce::MemoryBlock state;
+    const auto encodedState { settings.getValue (Id::pluginState) };
+    jam::MemoryBlock state;
+    jam::Codec::Base64::applyToBytes (encodedState, {}, [&state] (uint8_t byte) { state.append (&byte, 1); });
 
-    if (state.fromBase64Encoding (settings.getValue (Id::pluginState.toString().toJuceString())) and state.getSize() > 0)
+    if (state.getSize() > 0)
         processor->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
 
     processor->prepareToPlay (processor->getSampleRate(), processor->getBlockSize());
-    mainWindow = std::make_unique<MainWindow> (std::unique_ptr<juce::Component> (processor->createEditorAndMakeActive()), jam::String { getApplicationName() });
+    mainWindow = std::make_unique<MainWindow> (processor->createEditor(), getApplicationName());
 }
 
 void EVEStandaloneApp::systemRequestedQuit()
 {
-    juce::MemoryBlock state;
-    processor->getStateInformation (state);
-    settings.setValue (Id::pluginState.toString().toJuceString(), state.toBase64Encoding());
+    const auto state (processor->getStateInformation());
+    jam::String encodedState;
+    jam::Codec::Base64::appendEncoded (encodedState, std::string_view { static_cast<const char*> (state.getData()), state.getSize() });
+    settings.setValue (Id::pluginState, encodedState);
+    [[maybe_unused]] const auto isSaved { settings.saveIfNeeded() };
+    EXPECT (isSaved);
     quit();
 }
 
@@ -99,9 +90,6 @@ void EVEStandaloneApp::shutdown()
 #endif
 }
 
-juce::JUCEApplicationBase* juce_CreateApplication()
-{
-    return new EVEStandaloneApp();
-}
+START_JAM_APPLICATION (EVEStandaloneApp)
 
 #endif

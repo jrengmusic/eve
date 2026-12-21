@@ -36,6 +36,75 @@
 
 ## SPRINT HISTORY
 
+## Sprint: EVE and cygwinPTY Free From JUCE (Stage 8, Step 45), Audit, and Doxygen Pass ✅
+
+**Date:** 2026-12-21
+**Duration:** several sessions. The start time is not recorded.
+**Scope (ARCHITECT):** `PLAN-eve-juce-free.md` (locked): remove JUCE from `eve` and `eve/cygwinPTY`, keep saved JUCE DAW sessions loading, pay the `eve` part of `DEBT-20261210T105612`, remove `MessageManagerLock` from the state save. Then the runtime reports of the cutover, then `/audit`, the doxygen pass, `/log`, commit and push.
+
+### Agents Participated
+- CONDUCTOR: the plan, the briefs, the read of each Engineer change and each finding, the runtime traces, 1 to 2 line fixes, the doxygen corrections, this log.
+- Engineer: PLAN Steps 1 to 9, the `jam` fixes, the audit fixes in three batches.
+- Auditor: six slices, one for each PLAN audit slice.
+- Housekeeper (`caroline --mcp`): doxygen blocks, git evidence, the commits. CONDUCTOR corrected each block against the code.
+- Instrumentalist (`caroline --mcp`): two verification builds, the `whatdbg` traces.
+
+### Files Modified
+jam:
+- `jam_data_structures/model/jam_Model.{h,cpp}`: `setValuesFrom` flushes the pending producer writes, then writes the source values. `copyState` is `const`.
+- `jam_data_structures/model/jam_Parameters.{h,cpp}`: `setValuesOnto`, protected, gives the snapshot of `copyState`.
+- `jam_audio_processors/utilities/jam_AudioModel.{h,cpp}`: `const copyState`. `replaceState` redirects the tree, so each listener follows it. The page helpers are file-local. Two dead `const` overloads are deleted.
+- `jam_audio_processors/view/jam_PluginEditor.{h,cpp}`: `propertiesRedirected` joins the new tree.
+- `jam_gui_basics/application/jam_Application.{h,cpp}`: new. The application base with the macOS main menu and the target of the quit command.
+- `jam_events/messages/jam_ApplicationBase.{h,cpp}`, `jam_events/native/jam_MessageManagerNative_mac.cpp`: the `NSApplication` loop, and `appWillTerminateByForce` for a quit that ends the process inside the loop.
+- `jam_gui_basics/native/jam_MenuBar_mac.mm`, `jam_gui_basics/menus/jam_MenuBarModel.h`: `initialiseMacMainMenu`.
+- `jam_graphics/fonts/{jam_Typeface.cpp,jam_Font.cpp,jam_GlyphRasterizer.{h,cpp}}`, `jam_graphics/native/jam_GlyphRasterizer_mac.mm`: synthetic bold applies only when no bold face exists.
+- `jam_plugin_client/native/jam_AudioUnitWrapper.mm`: the state key is `jucePluginState`, the key of the JUCE builds.
+- `jam_core/native/jam_ObjCClass_mac.h`: moved from `jam_gui_basics/native`.
+- `modules.md`, `cast/jam.cast`.
+
+eve:
+- `project-info.md`, `cast/{cmake.cast,spell.md,source.cast,files.md,identifiers.md}`, `CMakeLists.txt`: the `jam.cast` blocks. No `juce.cast`.
+- `Source/*`: every type is a JAM type. The state save takes a `const` snapshot with no lock.
+- `cygwinPTY/*`: the manifest, the template and the sources without JUCE.
+- `cygwinPTY/cast/.cast-format`: the width is a fraction. `cast` rejected the old value, so the manifest did not generate.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+- [ ] The state save and load off the message thread is open (State for Continuation 1).
+- [x] The doxygen edits compile: the debug build of the icon trace ran after them and was clean. `doxygen` gives no warning on the changed headers.
+
+### Problems Solved
+- **Missing prompt and wrong cursor row after `ls`.** Commit `4050d18` replaced the owner call `setValuesFrom` with a direct write to the tree and a full sync. The sync copied an unflushed `lineIndex` of -1 over the live 3. The view then waited for lines that did not exist. `Model::setValuesFrom` flushes first. Trace: one history job, OSC 133 D then A. `heldLine` changed 2 times; it changed 65,415 times before the fix.
+- **Cmd+Q crash, and no menu.** The loop is the `NSApplication` loop, and the forced end runs the same teardown as `main()`.
+- **Bold text.** The bold face draws when it exists.
+- **Audit, resolved.** The AU state key (a session of the JUCE build would load empty). Listeners lost after a state restore. A pending update that ran after the terminal processor was destroyed. The quit command had no target, so a shell exit did not close the standalone. An ambiguous overload in `Session.cpp` that does not compile on Windows. Unchecked results of the script write, the settings save and the history append. Dead overrides, dead rows, and duplicated helpers.
+- **Audit, rejected with a read.** The Debug pack for END (commit `6ddd926` is ARCHITECT's ruling). The deletion of `versionNumber` (its value was wrong, and it is fixed). The `File` parameter of `Runtime` (PLAN Step 3.2). `/wd4244` and the LTO flag pair (a Windows build must prove them). The `ProjectInfo` output (each CAST project has it). The result of `setExecutePermission` (always `false` on Windows by design). The byte format of the saved state (the installed JUCE build already writes the JAM format, blob `9a823419c`).
+- **Mistake owned.** An audit fix put aliases inside backticks. `cast` reads a backtick span verbatim (`cast/SPEC.md:320`). The build was clean, but the 14 shared SVG icons were not embedded and `productWebsite` held the alias name. CONDUCTOR found it by a read of the generated `CMakeLists.txt`. The rows are correct: 101 embedded resources, 87 before.
+- **PLAN drift where the code is right.** 26 modules, not 27. `CAST_MODULE_PATH` and `@module-path`. `jam::Application` in Step 9.2. No detector runs in a plugin build, because `jam.cast:475` sets `JAM_LEAK_DETECTOR=0`, so the zero-leaks check of gate G4 has no source.
+
+### State for Continuation
+- **1. Ruling: state save and load on a host thread.** The wrappers call `saveState` and `loadState` on the thread of the host (`jam_PluginWrapper.cpp:172-181`). `Properties::createCopy` asserts the owner thread (`jam_Properties.cpp:1279`). The PLAN Thread Table promises a read from other threads with no lock. `SPEC.md:1084` still names the message manager lock.
+- **2. Ruling: a short write to a full pty in `cygwinPTY`** (`cygwinPTY/Source/Session.cpp:24-33`). The rest of the bytes waits for the next key or resize. `SPEC.md:181-184` asks for a full drain with no wait.
+- **3. Ruling: Linux.** `jam_SerialContext.h` exists for macOS and Windows only. `SPEC.md:29` lists macOS and Windows.
+- Step 46 is open: the terminal scripts, a saved JUCE DAW session, the plugin validators, the DAW matrix, gates G4 to G8. ARCHITECT has not reported a run since the `lineIndex` fix.
+- `cygwinPTY` and the Windows branches are not compiled. A macOS run of `cast cygwinPTY/cast/spell.md` generates the files, then fails at the compile, because the program needs `windows.h`.
+- The icon trace stopped at `EVEStandaloneApp.cpp:63` with the resources in the program. During the start, worker threads give each embedded SVG to ImageIO as a raster image. ImageIO writes `could not find plugin for image source` to stderr for each one. The caller is not read yet. A look at the icons in the running app is open.
+- A `whatdbg` trace stays at `whatdbg disconnect` in the `caroline` status while the local model writes the report (168 s in the last run). Do not cancel it.
+- Not started: Ctrl+v in vim enters the visual block of the TextEditor (the key data is `jam/cast/gui_basics.md`). The MoltenVK `endFrame` crash on a vim exit with the status bar visible.
+- `CLAUDE.md` and `SPEC.md` still describe the JUCE build.
+- Doxygen: `ninja doxygen` has no target. Housekeeper ran `doxygen` with a Doxyfile that follows `~/.config/nvim/doxygen`. The XML in `docs/` is not regenerated (`<leader>bd`).
+- The `jam` commit also holds the work of the parallel `ling` session: `jam_Thread`, `jam_ThreadPool`, `jam_Document.cpp`, `jam_JsonLanguageDocument.cpp`, `jam_ByteFIFO.h`, `cast/juce.cast` and header doxygen. It compiled in both builds of this sprint. This sprint did not audit it.
+
+### Debts Paid
+- `DEBT-20261210T105612`: the `eve` part only. The entry stays in `jam/DEBT.md` until `end` is done (Stage 9).
+
+### Debts Deferred
+- `DEBT-20261105T000000`: Windows runtime test of the image preview (unchanged).
+
+---
 ## Sprint: Restore missing `@font-face` opening for `--mermaidClassTitle` ✅
 
 **Date:** 2026-12-14
@@ -195,75 +264,6 @@ eve:
 - `DEBT-20261105T000000` — Windows runtime test of the image preview (unchanged).
 
 ---
-## Sprint: Instant preview — one layout path, one block per step, preview content over metadata, Finder faults [1] [2] [4], audit of Finder Anywhere ✅
-
-**Date:** 2026-12-03
-**Duration:** one session. The start time is not recorded.
-**Scope (ARCHITECT):** *"TextEditor now serves as the SSOT of Text rendering widget. setReadOnly (true), becomes preview widget FOR MARKDOWN, StyleMarkdown"*; *"IF you can ensure, the rendering ALWAYS INSTANT, never block message thread. which currently is not"*; *"text is text, layout is layout, everything IS IDENTICAL, SSOT. the only difference is: LookAndFeel."*; the runtime reports [1], [2], [4]; the runtime fixes *"cd to end - ctrl+f crash"*, *"scrollbar gutter full pane"*, *"metadata bounds get gutter, wrong"*, *"metadata should be StyleTerminal, but with iconId, each data has its own symbol"*; then `/audit` of the last sprint (Finder Anywhere) and this session's work, the doxygen pass, `/log`.
-
-### Agents Participated
-- CONDUCTOR — the plan `PLAN-instant-preview.md`, the briefs, the read of each Engineer change, the root-doc sync, the hand-written doxygen of the large headers, this log.
-- Engineer — Steps 1 to 8 and R1 to R3, then audit tranches 2, 3 and 4, then `rm` of `PLAN-preview-layout.md`, `PLAN-fuzzy-finder.md` and `PLAN-instant-preview.md`.
-- Auditor — one sweep over both scopes. Each finding was read against its clause. Rejected with a read: B-F3, B-F13, A1-F1, C-F1, C-F2 (ARCHITECT ruling), and one part of C-F5. C-F4 closed by the sink ruling. All others resolved in code or docs.
-- Housekeeper (`caroline --mcp`) — doxygen of `jam_ThreadPoolJobs.h` (17 edits), `jam_ListPane.h` (8), `jam_PreviewPane.h` (8), `jam_FilePreviewComponent.h` (4). CONDUCTOR read each block against the code and rewrote the false ones.
-- Instrumentalist (`caroline --mcp`) — Debug builds (no errors, no warnings) and the scout profiles of Step 9.
-
-### Files Modified
-jam:
-- `jam_gui/widgets/jam_TextBlock.{h,cpp}` — `viewWidth`: the width of the last layout. The `TextBlock (std::unique_ptr<Document>)` constructor builds the index only.
-- `jam_gui/widgets/jam_TextEditor.{h,cpp}` — one layout path. `setDocuments` replaces the content with no layout. `setNextBlock` lays out one block per step, from the view outward, for each cause (new block, resize, style change). `setLiveBlock` and `setBlocks` are deleted. `isImageVisible` and `removeHiddenImageBoxes`: a read-only editor keeps image boxes only for visible lines; the image of a visible box comes from `StyleCustom::getLineImage` (`jam_TextEditor.cpp:2571`). `getTerminalBounds` trims the scrollbar strip only when the bar shows or the editor is editable (R2).
-- `jam_markdown/document/jam_MarkdownDocument.{h,cpp}`, `jam_MarkdownBlockParser.cpp` — `getDocuments (text, origin, linesPerDocument)`: slices cut at a root block start, with the reference definitions of the whole text. `isHeading`; `getSliceStarts` under `#if JUCE_MODULE_AVAILABLE_jam_style`.
-- `jam_style/jam_StyleCustom.{h,cpp}`, `jam_markdown_graphics/style/jam_StyleMarkdown.{h,cpp}` — `getLineImage (line, box, scale)` (`jam_StyleCustom.h:121`): `StyleMarkdown` draws the diagram only for a visible box. `getOrCreateDiagramBox` writes the box and its `Id::imageHash` only (`jam_StyleMarkdown.cpp:279-294`). `getPixelBounds (cellBounds, scale)`.
-- `jam_markdown_graphics/component/jam_FilePreviewComponent.{h,cpp}` — complete at construction: content on top, metadata (StyleTerminal, one icon per row) under it. `setFile` and the markdown fence are deleted.
-- `jam_finder/finder/jam_PreviewPane.{h,cpp}` — `ParseJob` builds documents and file properties off the message thread; `handleAsyncUpdate` builds the complete component.
-- `jam_finder/finder/jam_FinderIndex.{h,cpp}` — `getFile (documents, line)`; `HistoryJob`, `setHistory`, `readHistory` (history file read off the message thread).
-- `jam_finder/finder/jam_DirectoryListComponent.{h,cpp}` — the rows read the snapshot of the result set (`getDocuments`); paint test with `std::any_of`.
-- `jam_finder/finder/jam_FinderComponent.{h,cpp}`, `jam_ListPane.{h,cpp}` — the selection echo is deleted ([2]); history through the index; the vblank runs `setResults` and `setHistoryLines`.
-- `jam_fuzzy/finder/jam_BonusMatrix.{h,cpp}` — `ResultSet` holds the snapshot that the search read.
-- `jam_core/document/jam_DirectoryDocument.cpp:7` — the root is named `Id::directory` (R1).
-- `jam_core/concurrency/jam_ThreadPoolJobs.h`, `jam_style/style_manager/jam_StyleManager.{h,cpp}` (`getDisplayStyle`), `jam_terminal/buffers/jam_TerminalEncoder.{h,cpp}` (`writeOscStart` public, 4 users), `jam_tui/app/jam_TerminalApp.cpp`, `cast/style.md` (four `IconId` rows), `cast/finder.md` (`sink` row deleted).
-- Doxygen: the headers above, written by hand or by the Housekeeper and checked against the code.
-
-eve:
-- `Source/EVEView.{h,cpp}` — the sink runs from the modal callback after the popup ends ([4]); fuzzy Enter pastes the quoted paths at the caret ([1]); `setFinderRequest (arguments, sink)`: a protocol request has no sink, ctrl+f has `open`; `finderEvents` and `registerFinderEvents`; `getDisplayStyle` for the zoom step and the finder rows.
-- `Source/EVETerminalProcessor.{h,cpp}` — `addToLane` asserts an unknown lane; Windows `getConsoleHandle`.
-- `Source/shell/eve` — a subshell, `stty -echo -icanon`, `exit "$status"`.
-- `Source/layout/default-eve.md`, `SPEC.md` (D6 to D9, the `finder` reply), `README.md`, `CLAUDE.md`, `PLAN-finder-0-tracker.md`, `PLAN-finder-3-anywhere.md`, `PLAN-finder-model.md`, this log (four `[CORRECTED 2026-12-03]` lines) — synced with the code.
-- Deleted: `PLAN-preview-layout.md`, `PLAN-fuzzy-finder.md`, `PLAN-instant-preview.md`.
-
-### Alignment Check
-- [x] BLESSED principles followed — one entry path and one layout path; each block laid out whole; the parse builds complete documents and the editor does not reshape them.
-- [x] NAMES.md adhered — `setDocuments` joins `FinderIndex::setDocuments`; `getDocuments` joins `getDocument`; `viewWidth` is the parameter name of `setBlock`.
-- [x] MANIFESTO.md principles applied — `ResultSet` holds its snapshot, so the rows never read a newer snapshot than the results.
-- [ ] The doxygen hygiene command `ninja doxygen` has no target in jam or EVE. The XML is not regenerated (`<leader>bd`).
-- [ ] The doxygen comment edits are not compiled. The last build ran before them.
-
-### Problems Solved
-- **[4] crash on open markdown.** The sink ran inside the Finder's own call stack and cleared the ephemerals that held it. The sink now runs from the modal callback, after `ModalComponentManager` ends the popup.
-- **[2] tree stuck at row 1.** The `Id::path` attachment selected the list row again; the parent row is not a line, so it fell to row 1. The echo is deleted.
-- **[1] fuzzy Enter.** It pastes the shell-quoted paths at the caret, as a file drop does (fzf parity).
-- **Blocking layout.** Every cause now lays out one block of at most `TerminalSwap::linesPerBlock` lines per step. Profiles (scratchpad `profile-xml.md`, `profile-markdown.md`): `editor block layout` 102 calls, median total 387.7 ms for `jam/docs/xml/index.xml`; 12 calls, 99.6 ms for `test/markdown.md`.
-- **R1 assert after `cd`.** `DirectoryDocument` left its root id null; the swap reader built an empty `juce::Identifier`. The root is now named.
-- **R2, R3.** The scrollbar strip and the metadata style, as above.
-- **Audit.** eve/cli text corrected per ARCHITECT: *"no cli, no error with tmux, it's only one liner conf."* Sink ruling: every protocol request gets one reply; `sink=open` is internal to ctrl+f.
-- **Mistakes owned.** My brief was wrong about `setFolder` order (D1; the Engineer was right). The first Housekeeper stall was not the hygiene step (`caroline/Source/Processor.cpp:284-292`).
-
-### State for Continuation
-- Engineer protocol slips: several applies without a dry run (tranches 1, 2, 3); one apply and dry run in parallel (tranche 4). Each change was read and accepted against its brief.
-- Caroline limits: the `doxygen` preset has `contextLength 8192` (`~/.config/caroline/settings.md:26`). A header over about 10 KB ends its slice with no `endTurn`, and the job writes no report (`caroline/Source/Processor.cpp:377-396`). One run passed the 1800 s MCP idle timeout. The template's `ninja doxygen` hygiene fails in jam and EVE.
-- The handoff entry below (Finder Anywhere, `Remaining` 1 to 3) is not re-read in this session. Read its items against the code before any action.
-- `EVEView.cpp:843-849`: the EVE markdown reader still parses on the message thread.
-- Build Debug and run: ctrl+f open markdown, fuzzy Enter, `../` at row 0, `cd` then ctrl+f, a large markdown and a large code preview.
-- Nothing from this sprint is committed.
-
-### Debts Paid
-- None
-
-### Debts Deferred
-- `DEBT-20261105T000000` — Windows runtime test of the image preview (unchanged).
-
----
-
 ## Handoff to CONDUCTOR: Finder Anywhere — second runtime report open
 
 **From:** CONDUCTOR

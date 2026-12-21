@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+                        Codegen Annotated Source of Truth
+————————————————————————————————————————————————————————————————————————————————
+
+            ░░████████████░░████████████░░████████████░░████████████
+            ░░████  ░░████░░████  ░░████░░████  ░░████    ░░████
+            ░░████        ░░████  ░░████░░████            ░░████
+            ░░████        ░░████████████░░████████████    ░░████
+            ░░████        ░░████  ░░████        ░░████    ░░████
+            ░░████  ░░████░░████  ░░████░░████  ░░████    ░░████
+            ░░████████████░░████  ░░████░░████████████    ░░████
+
+————————————————————————————————————————————————————————————————————————————————
+                         FOR YOUR EYES ONLY, DO NOT EDIT
+-->
+<plist version="1.0">
+<dict>
+<key>CFBundleExecutable</key>
+<string>EVE</string>
+<key>CFBundleIdentifier</key>
+<string>com.jreng.EVE</string>
+<key>CFBundleName</key>
+<string>EVE</string>
+<key>CFBundlePackageType</key>
+<string>APPL</string>
+<key>CFBundleSignature</key>
+<string>????</string>
+<key>CFBundleIconFile</key>
+<string>EVE.icns</string>
+<key>CFBundleShortVersionString</key>
+<string>0.0.1</string>
+<key>CFBundleVersion</key>
+<string>0.0.1</string>
+<key>NSHighResolutionCapable</key>
+<true/>
+</dict>
+</plist>

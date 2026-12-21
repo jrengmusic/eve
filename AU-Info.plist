@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+                        Codegen Annotated Source of Truth
+————————————————————————————————————————————————————————————————————————————————
+
+            ░░████████████░░████████████░░████████████░░████████████
+            ░░████  ░░████░░████  ░░████░░████  ░░████    ░░████
+            ░░████        ░░████  ░░████░░████            ░░████
+            ░░████        ░░████████████░░████████████    ░░████
+            ░░████        ░░████  ░░████        ░░████    ░░████
+            ░░████  ░░████░░████  ░░████░░████  ░░████    ░░████
+            ░░████████████░░████  ░░████░░████████████    ░░████
+
+————————————————————————————————————————————————————————————————————————————————
+                         FOR YOUR EYES ONLY, DO NOT EDIT
+-->
+<plist version="1.0">
+<dict>
+<key>NSHighResolutionCapable</key>
+<string>true</string>
+<key>vendor</key>
+<JRENG/>
+<key>productName</key>
+<EVE/>
+<key>factoryFunction</key>
+<JamAudioUnitFactory/>
+<key>manufacturer</key>
+<JRNG/>
+<key>subtype</key>
+<EVE./>
+<key>auType</key>
+<aufx/>
+<key>auVersion</key>
+<1/>
+<key>sandboxSafe</key>
+<false/>
+<key>networkClient</key>
+<true/>
+<key>fileReadWrite</key>
+<true/>
+<key>AudioComponents</key>
+<array>
+    <dict>
+        <key>name</key>
+        <string> : </string>
+        <key>description</key>
+        <string></string>
+        <key>factoryFunction</key>
+        <string></string>
+        <key>manufacturer</key>
+        <string></string>
+        <key>subtype</key>
+        <string></string>
+        <key>type</key>
+        <string></string>
+        <key>version</key>
+        <integer></integer>
+        <key>sandboxSafe</key>
+        </>
+        <key>resourceUsage</key>
+        <dict>
+            <key>network.client</key>
+            </>
+            <key>temporary-exception.files.all.read-write</key>
+            </>
+        </dict>
+    </dict>
+</array>
+</dict>
+</plist>

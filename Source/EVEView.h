@@ -1,5 +1,4 @@
 #pragma once
-#include <JuceHeader.h>
 #include "generated/Generated.h"
 #include "EVETerminalProcessor.h"
 #include "EVEProcessor.h"
@@ -20,9 +19,9 @@
  */
 class EVEView
     : public jam::PluginEditor
-    , public juce::ComponentBoundsConstrainer
-    , public juce::FileDragAndDropTarget
-    , public juce::ApplicationCommandTarget
+    , public jam::ComponentBoundsConstrainer
+    , public jam::FileDragAndDropTarget
+    , public jam::CommandTarget
     , private jam::KeyListener
     , private jam::Timer
 {
@@ -36,8 +35,9 @@ public:
      */
     EVEView (jam::AudioModel& newModel,
              jam::PluginEditorLayout& newLayout,
-             juce::AudioProcessor& processorToConnectTo);
+             jam::AudioProcessor& processorToConnectTo);
 
+    /** @brief Stops the key listener of the root before the members are destroyed. */
     ~EVEView() override;
 
     /**
@@ -58,13 +58,13 @@ public:
      * @param file   File that changed.
      * @param event  Type of change.
      */
-    void fileChanged (const juce::File& file, jam::File::Watcher::Event event) override;
+    void fileChanged (const jam::File& file, jam::FileWatcher::Event event) override;
 
     /**
      * @brief Returns the first command target among the parent components of this view.
      * @return The parent command target, or nullptr when no parent is a command target.
      */
-    juce::ApplicationCommandTarget* getNextCommandTarget() override;
+    jam::CommandTarget* getNextCommandTarget() override;
 
     /**
      * @brief Runs the registry callback whose key is the name of the command.
@@ -77,9 +77,9 @@ private:
     /**
      * @brief Grabs the keyboard focus when the view is showing and the `focus` row of the terminal tree is true.
      *
-     * JUCE calls this function when the window that holds the editor is shown. A new editor takes the focus that the `focus` row already holds. The row does not change.
+     * The component hierarchy calls this function when the window that holds the editor is shown. A new editor takes the focus that the `focus` row already holds. The row does not change.
      *
-     * JUCE also calls this function before the view is showing. A component that is not showing cannot take the keyboard focus, so the call tests `isShowing()` first.
+     * The call also runs before the view is showing. A component that is not showing cannot take the keyboard focus, so the call tests `isShowing()` first.
      * The call writes nothing to the model. It does nothing when the `focus` row is false.
      */
     void parentHierarchyChanged() override;
@@ -100,7 +100,7 @@ private:
      * @param files  The absolute paths of the drag.
      * @return       `true` when every path has no control byte.
      */
-    bool isInterestedInFileDrag (const juce::StringArray& files) override;
+    bool isInterestedInFileDrag (const jam::Strings& files) override;
 
     /**
      * @brief Returns each text editor to terminal mode, and pastes the quoted paths as one text.
@@ -111,7 +111,7 @@ private:
      * @param x      Not used.
      * @param y      Not used.
      */
-    void filesDropped (const juce::StringArray& files, int x, int y) override;
+    void filesDropped (const jam::Strings& files, int x, int y) override;
 
     /**
      * @brief Runs as the constrainer of this editor when a user resize starts. It marks the text editors as resizing, so that they keep the winsize unchanged until the resize ends.
@@ -154,8 +154,7 @@ private:
      * @brief Reacts to a change of a property in the model tree.
      *
      * A change of a property of the `terminal` tree runs the handler of `terminalEvents` for that property, when a handler exists.
-     * The handlers cover `Id::numCommands`, `Id::numGridEvents`, `Id::clipboard`, `Id::shellExited`, `Id::shellNotFound`, `Id::zoom`, `Id::width`, `Id::height`,
-     * `Id::firstLine`, `Id::markdownFile`, and, when `JAM_USING_PROFILER` is set, `Id::numPrompts`.
+     * The handlers are the entries that registerTerminalEvents() adds.
      * A change of a property of the `finder` tree runs the handler of `finderEvents` for that property, when a handler exists.
      * A change of `Id::activeGridStart` on the `gridStarts` tree while an editor is in `open` mode resets `Id::page`, scrolls to the active list, and repaints the editor.
      *
@@ -166,6 +165,10 @@ private:
      */
     void propertyChanged (jam::Properties& tree, const jam::Identifier& property) override;
 
+    /**
+     * @brief Loads the styles from the resources and the settings, then sets the appearance of the model on the default style.
+     * @param settings  Settings that override the resources.
+     */
     void initialiseTheme (const jam::Properties& settings) override;
 
     /** @brief Builds the registry with the buttons, the view components, and the callbacks. */
@@ -215,16 +218,16 @@ private:
 
     /**
      * @brief Adds the id of every command of the `map::CommandId` map.
-     * @param commands  Array that receives the ids.
+     * @return The ids of the commands.
      */
-    void getAllCommands (juce::Array<juce::CommandID>& commands) override;
+    jam::Array<jam::CommandID> getAllCommands() const override;
 
     /**
      * @brief Describes a command by the name of its `map::CommandId` entry.
      * @param commandID  Command to describe.
-     * @param result     Info to fill.
+     * @return The info of the command.
      */
-    void getCommandInfo (juce::CommandID commandID, juce::ApplicationCommandInfo& result) override;
+    jam::CommandInfo getCommandInfo (jam::CommandID commandID) const override;
 
     /**
      * @brief Registers the buttons, and the configuration of the selector that uses the buttons.
@@ -241,6 +244,11 @@ private:
      */
     void registerViewComponents (jam::Registry::Registration& registration);
 
+    /**
+     * @brief Returns the view that owns a root component, because a registry callback receives only the root.
+     * @param component  Root of the editor. The cast is not checked.
+     * @return The view.
+     */
     static EVEView& getEVEView (jam::Component& component);
 
     /**
@@ -269,7 +277,7 @@ private:
      * @param file  File to open.
      * @return      Command text of the entry. The string is empty when the sheet has no entry.
      */
-    jam::String getOpenCommand (const juce::File& file) const;
+    jam::String getOpenCommand (const jam::File& file) const;
 
     /**
      * @brief Opens the url of the terminal. A local file goes to `openFile (file, terminal)`. Any other url opens in the default browser.
@@ -286,16 +294,16 @@ private:
      * @param file      File to open.
      * @param terminal  The `terminal` tree. It gives the recording and alternate screen state.
      */
-    void openFile (const juce::File& file, const jam::Properties& terminal);
+    void openFile (const jam::File& file, const jam::Properties& terminal);
 
     /**
-     * @brief Returns the `Id::url` row of the terminal state as a juce::URL.
+     * @brief Returns the `Id::url` row of the terminal state as a jam::URL.
      *
      * Callers test isLocalFile() before getLocalFile(), because getLocalFile() asserts on a url that is not a local file.
      *
      * @return The url of the terminal.
      */
-    juce::URL getUrl() const;
+    jam::URL getUrl() const;
 
     /**
      * @brief Adds a markdown component that shows the file, and parses the file into its document.
@@ -306,12 +314,25 @@ private:
      * @param file             Markdown file to show.
      * @param shouldGrabFocus  Passed to the front call of the markdown component.
      */
-    void addMarkdown (const juce::File& file, bool shouldGrabFocus);
+    void addMarkdown (const jam::File& file, bool shouldGrabFocus);
 
-    void addFinder (const juce::File& directory);
+    /**
+     * @brief Builds the finder of a directory as an ephemeral component, then shows it when the index holds the directory.
+     * @param directory  Directory that the finder browses. The call writes it to the `directory` property of the `finder` tree.
+     */
+    void addFinder (const jam::File& directory);
 
-    void showMenu (jam::Component& finder, const juce::File& directory);
+    /**
+     * @brief Shows the finder in a popup menu at the prompt row, sized to the space above or below the caret.
+     *
+     * The end of the menu runs invokeSink(). A finder that still runs at that time gets the interrupt status.
+     *
+     * @param finder     Finder that the menu holds.
+     * @param directory  Directory that sets the number of rows.
+     */
+    void showMenu (jam::Component& finder, const jam::File& directory);
 
+    /** @brief Shows each finder that is not on the screen, once the index holds its directory. The index walk is asynchronous. */
     void setFinderMenu();
 
     /**
@@ -336,7 +357,17 @@ private:
      */
     void invokeSink (const jam::Properties& finder);
 
-    int getFinderHeight (const juce::File& directory, const jam::StyleSheet& style, int availableHeight) const;
+    /**
+     * @brief Returns the height of the finder popup, so that a small folder gives a small popup.
+     *
+     * The `finderRows` display style caps the rows. Without a cap, a folder that the index does not hold gives @p availableHeight.
+     *
+     * @param directory        Directory whose children give the rows.
+     * @param style            Style that gives the cell height and the pane border.
+     * @param availableHeight  Largest height.
+     * @return Height in pixels.
+     */
+    int getFinderHeight (const jam::File& directory, const jam::StyleSheet& style, int availableHeight) const;
 
     /**
      * @brief Runs the callback on each text editor of the view.
@@ -392,7 +423,10 @@ private:
      */
     jam::Properties getTerminalState() const;
 
+    /** @brief Returns the component state of the markdown component. Its `mode` property exists only while a markdown component is open. */
     jam::Properties getOrCreateMarkdownState() const;
+    /** @brief Returns the `finder` child of the terminal Model. It holds the request and the result of the finder. */
+    jam::Properties getOrCreateFinderState() const;
 
     /**
      * @brief Returns the terminal processor of the owner EVEProcessor.
@@ -440,25 +474,34 @@ private:
     jam::Properties getGridStarts() const;
 
 #if JAM_USING_PROFILER
+    /** @brief Zone that measures the destruction of the editor. The destructor opens it. */
     std::optional<jam::Profiler::Zone> editorDelete;
 #endif
 
     /** Shared instance of the `map::CommandId` map. */
     jam::SharedInstance<map::CommandId> commandId { std::in_place };
+    /** Shared instance of the `map::MatrixCommandId` map, the commands of the finder panes. */
     jam::SharedInstance<map::MatrixCommandId> matrixCommandId { std::in_place };
+    /** Shared instance of the `map::FinderCommandId` map. */
     jam::SharedInstance<map::FinderCommandId> finderCommandId { std::in_place };
+    /** Shared instance of the `map::FinderRequest` map, the keys of a finder request. */
     jam::SharedInstance<map::FinderRequest> finderRequest { std::in_place };
 
     /** Command manager of the view. It registers the commands of the view and matches the key presses against the key sheet from addCommands(). */
     jam::SharedInstance<jam::CommandManager> commandManager { std::in_place };
+    /** Shared instance of the `map::EditorMode` map. */
     jam::SharedInstance<map::EditorMode> editorMode { std::in_place };
 
     /** Overlay that shows the settings message. It shows the message when the message callback runs with a non-empty MESSAGE component property. */
     jam::MessageOverlay messageOverlay;
 
+    /** @brief Handlers of the `terminal` tree, keyed by property. registerTerminalEvents() adds them. */
     jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const jam::Properties&)> terminalEvents;
+    /** @brief Handlers of the `finder` tree, keyed by property. registerFinderEvents() adds them. */
     jam::Function::Map<jam::Identifier, jam::Function::pointerCapacity, void (const jam::Properties&)> finderEvents;
+    /** @brief Receivers of an accepted finder selection, keyed by the sink name of the request. */
     jam::Function::Map<std::string_view, jam::Function::pointerCapacity, void (const jam::Properties&)> sinks;
+    /** @brief Directory index of the finder. It outlives each finder popup, so a second popup reuses the walk. */
     jam::FinderIndex finderIndex { getTerminalProcessor().getModel(), Id::cacheName, ProjectInfo::versionString };
 
     /** @brief Styles of the ephemeral components. Each style is owned here and cleared with the components. */
@@ -468,5 +511,5 @@ private:
     jam::Owner<jam::Component> ephemerals;
 
     //==============================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EVEView)
+    JAM_DECLARE_NON_COPYABLE (EVEView)
 };

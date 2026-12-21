@@ -32,7 +32,7 @@ endif()
 set(CMAKE_OSX_DEPLOYMENT_TARGET :::deploymentTarget::: CACHE STRING "macOS deployment target")
 
 if(APPLE)
-    set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "macOS architectures")
+    set(CMAKE_OSX_ARCHITECTURES ":::architecture:::" CACHE STRING "macOS architectures")
 elseif(WIN32)
     set(CMAKE_MSVC_RUNTIME_LIBRARY :::msvcRuntime:::)
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
@@ -47,8 +47,12 @@ endif()
 project(:::targetName:::
     VERSION :::versionString:::
     LANGUAGES C CXX
-    DESCRIPTION :::projectDescription:::
+    DESCRIPTION ":::projectDescription:::"
 )
+
+if(APPLE)
+    enable_language(OBJC OBJCXX)
+endif()
 
 find_program(CAST_CCACHE ccache NO_CACHE REQUIRED)
 get_property(CAST_LANGUAGES GLOBAL PROPERTY ENABLED_LANGUAGES)
@@ -114,21 +118,10 @@ endif()
 # PATHS — sibling frameworks and SDKs, resolved once
 # ==============================================================================
 
-set(CAST_JUCE_PATH ":::jucePath:::")
-set(CAST_USER_MODULE_PATH ":::userModulePath:::")
+set(CAST_MODULE_PATH ":::modulePath:::")
 set(CAST_VULKAN_PATH ":::vulkanPath:::")
 
-# ==============================================================================
-# JUCE — patched working copy, exact version gate
-# ==============================================================================
-
-set(CAST_JUCE_VERSION :::juceVersion:::)
-
-:::patched-juce:::
-
-if("VST" IN_LIST CAST_FORMATS)
-    juce_set_vst2_sdk_path("${CAST_USER_MODULE_PATH}/sdk/VST2")
-endif()
+find_package(Threads REQUIRED)
 
 # ==============================================================================
 # MODULES — JAM framework modules
@@ -136,63 +129,25 @@ endif()
 
 :::[list]:::
 
-message(STATUS "CAST: user modules added from ${CAST_USER_MODULE_PATH}")
+:::[list]:::
+
+:::module-libraries:::
+
+message(STATUS "CAST: modules added from ${CAST_MODULE_PATH}")
 
 # ==============================================================================
 # TARGET — the plugin declaration
 # ==============================================================================
 
-set(CAST_BUNDLE_ID :::bundleIdentifier:::)
-
-if(CAST_PROFILE)
-    string(APPEND CAST_BUNDLE_ID ".scout")
-endif()
-
-:::juceTargetFunction:::(${PROJECT_NAME}
-    PRODUCT_NAME ":::productName:::"
-    COMPANY_NAME ":::companyName:::"
-    COMPANY_COPYRIGHT ":::companyCopyright:::"
-    COMPANY_WEBSITE :::productWebsite:::
-    COMPANY_EMAIL :::companyEmail:::
-
-    PLUGIN_MANUFACTURER_CODE :::manufacturerCode:::
-    PLUGIN_CODE :::pluginCode:::
-    BUNDLE_ID ${CAST_BUNDLE_ID}
-    ICON_BIG :::icon:::
-
-    FORMATS ${CAST_FORMATS}
-    VST3_CATEGORIES :::vst3Categories:::
-    AAX_CATEGORY :::aaxCategory:::
-
-    IS_SYNTH :::isSynth:::
-    NEEDS_MIDI_INPUT :::needsMidiInput:::
-    NEEDS_MIDI_OUTPUT :::needsMidiOutput:::
-    IS_MIDI_EFFECT :::isMidiEffect:::
-    EDITOR_WANTS_KEYBOARD_FOCUS :::editorWantsKeyboardFocus:::
-
-    COPY_PLUGIN_AFTER_BUILD :::copyPluginAfterBuild:::
-)
-
-juce_generate_juce_header(${PROJECT_NAME})
+:::plugin-shared:::
 
 target_sources(${PROJECT_NAME} PRIVATE
 :::[list]:::
 )
 
-target_precompile_headers(${PROJECT_NAME} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:<:::precompiledHeader:::$<ANGLE-R>>")
+:::[list]:::
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    target_compile_options(${PROJECT_NAME} PRIVATE "SHELL:-Xclang -fno-pch-timestamp")
-endif()
-
-file(GLOB CAST_MODULE_SOURCES
-    "${CAST_JUCE_PATH}/modules/*/*.cpp"
-    "${CAST_JUCE_PATH}/modules/*/*.mm"
-    "${CAST_USER_MODULE_PATH}/*/*.cpp"
-    "${CAST_USER_MODULE_PATH}/*/*.mm"
-)
-
-set_source_files_properties(${CAST_MODULE_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+:::app-header:::
 
 # ==============================================================================
 # DEFINES — one call, platform and configuration routed by generator expression
@@ -206,51 +161,51 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
 # INCLUDES — project, generated, and vendored header roots
 # ==============================================================================
 
-target_include_directories(${PROJECT_NAME} PRIVATE
+target_include_directories(${PROJECT_NAME} PUBLIC
 :::[list]:::
 )
-
-if(APPLE)
-    target_include_directories(${PROJECT_NAME} BEFORE PRIVATE "${CAST_VULKAN_PATH}/macOS/include")
-elseif(WIN32)
-    target_include_directories(${PROJECT_NAME} BEFORE PRIVATE "${CAST_VULKAN_PATH}/Include")
-endif()
 
 # ==============================================================================
 # LINK — modules, then platform frameworks and loaders
 # ==============================================================================
 
 target_link_libraries(${PROJECT_NAME}
-    PRIVATE
-:::[list]:::
-:::[list]:::
     PUBLIC
-        juce::juce_recommended_config_flags
+:::[list]:::
 )
 
-if(APPLE)
-    add_library(moltenVK STATIC IMPORTED GLOBAL)
-    set_target_properties(moltenVK PROPERTIES
-        IMPORTED_LOCATION
-            "${CAST_VULKAN_PATH}/macOS/lib/MoltenVK.xcframework/macos-arm64_x86_64/libMoltenVK.a"
-        INTERFACE_INCLUDE_DIRECTORIES
-            "${CAST_VULKAN_PATH}/macOS/include"
+:::plugin:::
+
+if(TARGET ${PROJECT_NAME}_Standalone)
+    :::bundle:::
+
+    target_sources(${PROJECT_NAME}_Standalone PRIVATE
+:::[list]:::
     )
-    target_link_libraries(${PROJECT_NAME} PRIVATE moltenVK "-framework IOKit" "-framework IOSurface")
-elseif(WIN32)
-    find_library(CAST_VULKAN_LOADER_LIB vulkan-1
-        PATHS "${CAST_VULKAN_PATH}/Lib"
+
+    :::standalone-header:::
+endif()
+
+:::vulkan-sdk:::
+
+if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    find_file(CAST_VULKAN_VALIDATION_LAYER_MANIFEST VkLayer_khronos_validation.json
+        PATHS "${CAST_VULKAN_PATH}/Bin"
         NO_DEFAULT_PATH
         REQUIRED)
-    target_link_libraries(${PROJECT_NAME} PRIVATE "${CAST_VULKAN_LOADER_LIB}" dwmapi.lib user32.lib)
+    file(TO_NATIVE_PATH "${CAST_VULKAN_VALIDATION_LAYER_MANIFEST}" CAST_VULKAN_VALIDATION_LAYER_MANIFEST)
 
-    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-        find_file(CAST_VULKAN_VALIDATION_LAYER_MANIFEST VkLayer_khronos_validation.json
-            PATHS "${CAST_VULKAN_PATH}/Bin"
-            NO_DEFAULT_PATH
-            REQUIRED)
-        file(TO_NATIVE_PATH "${CAST_VULKAN_VALIDATION_LAYER_MANIFEST}" CAST_VULKAN_VALIDATION_LAYER_MANIFEST)
+    execute_process(
+        COMMAND reg query "HKLM\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers" /v "${CAST_VULKAN_VALIDATION_LAYER_MANIFEST}"
+        RESULT_VARIABLE CAST_VULKAN_VALIDATION_LAYER_RESULT
+        OUTPUT_QUIET
+        ERROR_QUIET
+    )
 
+    if(NOT CAST_VULKAN_VALIDATION_LAYER_RESULT EQUAL 0)
+        execute_process(
+            COMMAND sudo reg add "HKLM\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers" /v "${CAST_VULKAN_VALIDATION_LAYER_MANIFEST}" /t REG_DWORD /d 0 /f
+        )
         execute_process(
             COMMAND reg query "HKLM\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers" /v "${CAST_VULKAN_VALIDATION_LAYER_MANIFEST}"
             RESULT_VARIABLE CAST_VULKAN_VALIDATION_LAYER_RESULT
@@ -259,19 +214,7 @@ elseif(WIN32)
         )
 
         if(NOT CAST_VULKAN_VALIDATION_LAYER_RESULT EQUAL 0)
-            execute_process(
-                COMMAND sudo reg add "HKLM\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers" /v "${CAST_VULKAN_VALIDATION_LAYER_MANIFEST}" /t REG_DWORD /d 0 /f
-            )
-            execute_process(
-                COMMAND reg query "HKLM\\SOFTWARE\\Khronos\\Vulkan\\ExplicitLayers" /v "${CAST_VULKAN_VALIDATION_LAYER_MANIFEST}"
-                RESULT_VARIABLE CAST_VULKAN_VALIDATION_LAYER_RESULT
-                OUTPUT_QUIET
-                ERROR_QUIET
-            )
-
-            if(NOT CAST_VULKAN_VALIDATION_LAYER_RESULT EQUAL 0)
-                message(FATAL_ERROR "CAST: Vulkan validation layer not registered: ${CAST_VULKAN_VALIDATION_LAYER_MANIFEST}")
-            endif()
+            message(FATAL_ERROR "CAST: Vulkan validation layer not registered: ${CAST_VULKAN_VALIDATION_LAYER_MANIFEST}")
         endif()
     endif()
 endif()
@@ -290,57 +233,15 @@ target_link_options(${PROJECT_NAME} PRIVATE
 # SHADERS — glslc compiles every Vulkan shader to spv, dependency-tracked
 # ==============================================================================
 
-if(APPLE)
-    set(CAST_VULKAN_GLSLC "${CAST_VULKAN_PATH}/macOS/bin/glslc")
-elseif(WIN32)
-    set(CAST_VULKAN_GLSLC "${CAST_VULKAN_PATH}/Bin/glslc.exe")
-endif()
-
-if(NOT EXISTS "${CAST_VULKAN_GLSLC}")
-    message(FATAL_ERROR "CAST: glslc not found at ${CAST_VULKAN_GLSLC}")
-endif()
-
-set(CAST_SHADER_INCLUDE_DIR "${CAST_USER_MODULE_PATH}/resources/shaders")
-
-file(GLOB_RECURSE CAST_SHADER_SOURCES CONFIGURE_DEPENDS
-    "${CAST_USER_MODULE_PATH}/resources/shaders/*.vert"
-    "${CAST_USER_MODULE_PATH}/resources/shaders/*.frag"
-    "${CAST_USER_MODULE_PATH}/resources/shaders/*.comp"
-)
-
-foreach(CAST_SHADER_SOURCE ${CAST_SHADER_SOURCES})
-    get_filename_component(CAST_SHADER_NAME "${CAST_SHADER_SOURCE}" NAME)
-    set(CAST_SHADER_SPV "${CAST_USER_MODULE_PATH}/resources/spv/${CAST_SHADER_NAME}.spv")
-    set(CAST_SHADER_DEPFILE "${CAST_SHADER_SPV}.d")
-    list(APPEND CAST_SHADER_SPV_OUTPUTS "${CAST_SHADER_SPV}")
-    add_custom_command(
-        OUTPUT  "${CAST_SHADER_SPV}"
-        COMMAND "${CAST_VULKAN_GLSLC}"
-                -I "${CAST_SHADER_INCLUDE_DIR}"
-                -MD -MF "${CAST_SHADER_DEPFILE}"
-                "${CAST_SHADER_SOURCE}" -o "${CAST_SHADER_SPV}"
-        DEPENDS "${CAST_SHADER_SOURCE}"
-        DEPFILE "${CAST_SHADER_DEPFILE}"
-        COMMENT "glslc: ${CAST_SHADER_NAME} -> spv"
-        VERBATIM
-    )
-endforeach()
+:::vulkan-shaders:::
 
 # ==============================================================================
 # RESOURCES — embedded binary data: shaders, fonts, layout
 # ==============================================================================
 
-file(GLOB CAST_SHADER_SPV_FILES CONFIGURE_DEPENDS "${CAST_USER_MODULE_PATH}/resources/spv/*.spv")
-list(APPEND CAST_SHADER_SPV_FILES ${CAST_SHADER_SPV_OUTPUTS})
-list(REMOVE_DUPLICATES CAST_SHADER_SPV_FILES)
-
 if(CAST_SHADER_SPV_FILES)
-    juce_add_binary_data(jam_vulkan_ShaderData
-        NAMESPACE   "jam"
-        HEADER_NAME "jam_VulkanShaderData.h"
-        SOURCES     ${CAST_SHADER_SPV_FILES}
-    )
-    target_link_libraries(${PROJECT_NAME} PRIVATE jam_vulkan_ShaderData)
+    :::shader-binary:::
+    target_link_libraries(${PROJECT_NAME} PUBLIC jam_vulkan_ShaderData)
 endif()
 
 file(GLOB CAST_LAYOUT_FILES CONFIGURE_DEPENDS
@@ -369,15 +270,10 @@ foreach(CAST_CYGWIN_PTY_FILE ${CAST_CYGWIN_PTY_FILES})
 endforeach()
 string(SHA256 CAST_CYGWIN_PTY_HASH "${CAST_CYGWIN_PTY_HASH_CONCAT}")
 
-set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/Source/ShellIntegration.cpp" PROPERTIES COMPILE_DEFINITIONS "CAST_CYGWIN_PTY_HASH=\"${CAST_CYGWIN_PTY_HASH}\"" SKIP_PRECOMPILE_HEADERS ON)
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/:::shellIntegrationSource:::" PROPERTIES COMPILE_DEFINITIONS "CAST_CYGWIN_PTY_HASH=\"${CAST_CYGWIN_PTY_HASH}\"" SKIP_PRECOMPILE_HEADERS ON)
 
-juce_add_binary_data(${PROJECT_NAME}_BinaryData
-    NAMESPACE "BinaryData"
-    SOURCES ${CAST_LAYOUT_FILES}
-            ${CAST_SHADER_SPV_FILES}
-)
-
-target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_BinaryData)
+:::app-binary:::
+target_link_libraries(${PROJECT_NAME} PUBLIC ${PROJECT_NAME}_BinaryData)
 
 include(CheckIPOSupported)
 
@@ -585,10 +481,6 @@ message(STATUS "━━━━━━━━━━━━━━━━━━━━━�
 :::name:::
 ```
 
-```module
-juce_add_module(":::root:::/:::name:::"):::[description]:::
-```
-
 ```mac
 :::mac:::
 ```
@@ -622,7 +514,7 @@ COMMAND ditto "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}_${CAST_FORMAT}>" "${CAST_INST
 ```
 
 ```install-copy-win
-COMMAND sudo "${CMAKE_COMMAND}" -E copy_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}_${CAST_FORMAT}>/../.." "${CAST_INSTALL_DIRECTORY_${CAST_FORMAT}}/$<TARGET_PROPERTY:${PROJECT_NAME},JUCE_PRODUCT_NAME>.$<TARGET_PROPERTY:${PROJECT_NAME}_${CAST_FORMAT},BUNDLE_EXTENSION>"
+COMMAND sudo "${CMAKE_COMMAND}" -E copy_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}_${CAST_FORMAT}>/../.." "${CAST_INSTALL_DIRECTORY_${CAST_FORMAT}}/${CAST_PLUGIN_PRODUCT_NAME}.$<TARGET_PROPERTY:${PROJECT_NAME}_${CAST_FORMAT},BUNDLE_EXTENSION>"
 ```
 
 ```install-file-win

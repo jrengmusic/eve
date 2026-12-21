@@ -1,18 +1,18 @@
 #include "Session.h"
 
-Session::Session (const Runtime& sessionRuntime, HANDLE sizeHandle, std::int64_t packedWinsize, int newBufferSize, const juce::StringArray& shellArguments)
+Session::Session (const Runtime& sessionRuntime, HANDLE sizeHandle, int64_t packedWinsize, int newBufferSize, jam::Strings shellArguments)
     : bufferSize { newBufferSize },
       runtime { sessionRuntime },
       sizePipe { sizeHandle, &CloseHandle },
-      arguments { shellArguments },
+      arguments (std::move (shellArguments)),
       startSize { getWinsize (packedWinsize) }
 {
     [[maybe_unused]] const auto isCreated { runtime.pthreadCreate (&masterReader, nullptr, [] (void* session) -> void*
     {
         static_cast<Session*> (session)->run();
         return nullptr;
-    }, this) };
-    jassert (isCreated == 0);
+    }, this) == 0 };
+    EXPECT (isCreated);
 }
 
 Session::~Session()
@@ -26,17 +26,17 @@ void Session::handleAsyncUpdate()
     stdio.applyPendingData ([this] (const char* data, int size)
     {
         const auto numWritten { runtime.write (master, data, static_cast<size_t> (size)) };
-        return static_cast<int> (juce::jmax<juce::int64> (0, numWritten));
+        return static_cast<int> (jam::Utilities::findMaximum (int64_t { 0 }, numWritten));
     });
 
-    applySizes();
+    setWinsize();
 }
 
 bool Session::openShell()
 {
     static constexpr int setControllingTerminal { 0x540E };
     static constexpr std::array<int, 2> backgroundTerminalSignals { 21, 22 };
-    static constexpr std::uintptr_t ignoreAction { 1 };
+    static constexpr uintptr_t ignoreAction { 1 };
     static constexpr int getWindowsProcessId { 18 };
 
     int slave { -1 };
@@ -58,7 +58,7 @@ bool Session::openShell()
                 runtime.setpgid (shell, shell);
                 runtime.tcsetpgrp (slave, shell);
                 shellProcess.reset (OpenProcess (SYNCHRONIZE, FALSE, static_cast<DWORD> (runtime.cygwinInternal (getWindowsProcessId, shell))));
-                jassert (shellProcess != nullptr);
+                EXPECT (shellProcess != nullptr);
             }
         }
 
@@ -73,9 +73,19 @@ int Session::spawnShell (int slave) const
     static constexpr int noWait { 2 };
     static constexpr std::array<DWORD, 3> standardHandleIds { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE };
 
-    std::vector<const char*> shellArguments;
-    std::transform (arguments.begin(), arguments.end(), std::back_inserter (shellArguments), std::mem_fn (&juce::String::toRawUTF8));
-    shellArguments.push_back (nullptr);
+    jam::Array<jam::String> ownedArguments;
+    ownedArguments.ensureStorageAllocated (arguments.size());
+
+    for (int index { 0 }; index < arguments.size(); ++index)
+        ownedArguments.add (arguments.at (index));
+
+    jam::Array<const char*> shellArguments;
+    shellArguments.ensureStorageAllocated (ownedArguments.size() + 1);
+
+    for (const auto& argument : ownedArguments)
+        shellArguments.add (argument.c_str());
+
+    shellArguments.add (nullptr);
 
     std::array<HANDLE, standardHandleIds.size()> standardHandles {};
     std::array<int, standardHandleIds.size()> savedFds {};
@@ -89,7 +99,7 @@ int Session::spawnShell (int slave) const
         runtime.dup2 (slave, fd);
     }
 
-    const auto pid { runtime.spawnv (noWait, shellArguments.front(), shellArguments.data()) };
+    const auto pid { runtime.spawnv (noWait, shellArguments.at (0), shellArguments.data()) };
 
     for (int fd { 0 }; fd < static_cast<int> (savedFds.size()); ++fd)
     {
@@ -110,10 +120,12 @@ int Session::spawnShell (int slave) const
 
 bool Session::openRelays()
 {
+    static constexpr double maximumPeriodMilliseconds { 1.0 };
+
     stdio.onBytesReady = [this] (int numRead)
     {
         if (numRead < 0)
-            juce::MessageManager::callAsync ([this] { applyHangup(); });
+            jam::MessageManager::callAsync ([this] { runtime.kill (shell, hangupSignal); });
         else
             triggerAsyncUpdate();
     };
@@ -127,7 +139,7 @@ bool Session::openRelays()
 
     shellExit.onReady = [this] (int)
     {
-        juce::MessageManager::callAsync ([this] { releaseTerminal(); });
+        jam::MessageManager::callAsync ([this] { releaseTerminal(); });
     };
 
     const auto isStdioOpen { stdio.open (nullptr, bufferSize, maximumPeriodMilliseconds) };
@@ -140,20 +152,13 @@ bool Session::openRelays()
     return isStdioOpen and isSizeReaderOpen and isShellExitOpen;
 }
 
-void Session::applyHangup()
-{
-    static constexpr int hangupSignal { 1 };
-
-    runtime.kill (shell, hangupSignal);
-}
-
 void Session::releaseTerminal()
 {
     runtime.setpgid (0, shell);
     runtime.setsid();
 }
 
-Winsize Session::getWinsize (std::int64_t packed)
+Winsize Session::getWinsize (int64_t packed)
 {
     const auto unpacked { jam::TerminalWinsize::unpack (packed) };
 
@@ -161,7 +166,7 @@ Winsize Session::getWinsize (std::int64_t packed)
              static_cast<unsigned short> (unpacked.pixelWidth), static_cast<unsigned short> (unpacked.pixelHeight) };
 }
 
-void Session::applySizes()
+void Session::setWinsize()
 {
     static constexpr int setWindowSize { ('T' << 8) | 2 };
     static constexpr int windowChangeSignal { 28 };
@@ -170,11 +175,9 @@ void Session::applySizes()
     {
         int consumed { 0 };
 
-        for (; consumed + static_cast<int> (sizeof (std::int64_t)) <= size; consumed += static_cast<int> (sizeof (std::int64_t)))
+        for (; consumed + static_cast<int> (sizeof (int64_t)) <= size; consumed += static_cast<int> (sizeof (int64_t)))
         {
-            std::int64_t packed { 0 };
-            std::memcpy (&packed, data + consumed, sizeof (packed));
-            const auto winsize { getWinsize (packed) };
+            const auto winsize { getWinsize (static_cast<int64_t> (jam::ByteOrder::littleEndianInt64 (data + consumed))) };
             runtime.ioctl (master, setWindowSize, &winsize);
         }
 
@@ -201,20 +204,20 @@ void Session::run()
         const auto masterPipe { reinterpret_cast<HANDLE> (runtime.getOsfhandle (master)) };
 
         if (not openRelays())
-            applyHangup();
+            runtime.kill (shell, hangupSignal);
 
         const auto readMaster = [this, masterPipe] (char* data, int maxBytes)
         {
             int numRead { 0 };
-            juce::int64 result { 0 };
+            int64_t result { 0 };
 
             do
             {
                 result = runtime.read (master, data + numRead, static_cast<size_t> (maxBytes - numRead));
-                numRead += static_cast<int> (juce::jmax<juce::int64> (0, result));
+                numRead += static_cast<int> (jam::Utilities::findMaximum (int64_t { 0 }, result));
 
                 if (result > 0 and numRead < maxBytes)
-                    numRead += juce::jmax (0, jam::ByteFIFO::read (masterPipe, data + numRead, maxBytes - numRead));
+                    numRead += jam::Utilities::findMaximum (0, jam::ByteFIFO::read (masterPipe, data + numRead, maxBytes - numRead));
             }
             while (result > 0 and numRead < maxBytes);
 
@@ -232,5 +235,5 @@ void Session::run()
         }
     }
 
-    juce::MessageManager::getInstance()->stopDispatchLoop();
+    jam::MessageManager::getInstance()->stopDispatchLoop();
 }

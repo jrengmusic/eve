@@ -15,8 +15,24 @@
 +-------------------+--------------------------------------------------+
 | @bundleIdentifier | com.jreng.EVE                                    |
 +-------------------+--------------------------------------------------+
-| @user-module      | ${CMAKE_CURRENT_SOURCE_DIR}/../jam               |
+| @versionString    | 0.0.1                                            |
 +-------------------+--------------------------------------------------+
+| @productWebsite   | https://jrengmusic.com                           |
++-------------------+--------------------------------------------------+
+| @category         | Fx                                               |
++-------------------+--------------------------------------------------+
+| @vst3ClassId      | ABCDEF019182FAEB4A524E474556452E                 |
++-------------------+--------------------------------------------------+
+| @module-path      | ${CMAKE_CURRENT_SOURCE_DIR}/../jam               |
++-------------------+--------------------------------------------------+
+
+## root
+
++------+--------------+--------------------+
+| name | value        | description        |
++======+==============+====================+
+| jam  | @module-path | JAM framework root |
++------+--------------+--------------------+
 
 ## project info
 
@@ -26,97 +42,81 @@
 Every field is a complete literal; nothing downstream derives, concatenates, or restates a value.
 ```
 
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| name             | type  | value                    | format    | description                                      |
-+==================+=======+==========================+===========+==================================================+
-| projectName      | @char | @productName             | toLiteral | Product name.                                    |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| companyName      | @char | @companyName             | toLiteral | Company name.                                    |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| legalCompanyName | @char | @legalCompanyName        | toLiteral | Full legal company name.                         |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| versionString    | @char | 0.0.1                    | toLiteral | Product version string.                          |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| versionNumber    | int   | 0x100                    |           | Product version, JUCE hex encoding.              |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| productWebsite   | @char | `https://jrengmusic.com` |           | Product website URL.                             |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| companyEmail     | @char | info@jrengmusic.com      | toLiteral | Company contact email.                           |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| presetExtension  | @char | endp                     | toLiteral | Preset file extension, without the leading dot.  |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| presetDefault    | @char | INIT                     | toLiteral | Default init preset name, without the extension. |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
-| versionHint      | int   | 1                        |           | juce::ParameterID version hint.                  |
-+------------------+-------+--------------------------+-----------+--------------------------------------------------+
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| name             | type  | value               | format    | description                                      |
++==================+=======+=====================+===========+==================================================+
+| projectName      | @char | @productName        | toLiteral | Product name.                                    |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| companyName      | @char | @companyName        | toLiteral | Company name.                                    |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| legalCompanyName | @char | @legalCompanyName   | toLiteral | Full legal company name.                         |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| versionString    | @char | @versionString      | toLiteral | Product version string.                          |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| versionNumber    | int   | 0x1                 |           | Product version, hex encoding.                   |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| productWebsite   | @char | @productWebsite     | toLiteral | Product website URL.                             |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| companyEmail     | @char | info@jrengmusic.com | toLiteral | Company contact email.                           |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| presetExtension  | @char | endp                | toLiteral | Preset file extension, without the leading dot.  |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| presetDefault    | @char | INIT                | toLiteral | Default init preset name, without the extension. |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
+| versionHint      | int   | 1                   |           | jam::ParameterID version hint.                   |
++------------------+-------+---------------------+-----------+--------------------------------------------------+
 
 ## cmake
 
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| key                         | value                                                   | description                                 |
-+=============================+=========================================================+=============================================+
-| minimumVersion              | 4.2.0                                                   | CMake minimum version                       |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| cxxStandard                 | 17                                                      | C++ language standard                       |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| juceTargetFunction          | juce_add_plugin                                         | JUCE target-creation function               |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| deploymentTarget            | `11.0`                                                  | Minimum macOS deployment target             |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| msvcRuntime                 | `MultiThreaded$<$<CONFIG:Debug>:Debug>`                 | MSVC runtime library selection              |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| projectDescription          | `EVE Audio Plugin`                                      | Project description                         |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| companyCopyright            | (c) 2025 JRENG. All rights reserved.                    | JUCE COMPANY_COPYRIGHT                      |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| companyName                 | @companyName                                            | Company name, plain text                    |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| legalCompanyName            | @legalCompanyName                                       | Legal company name, plain text              |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| jucePath                    | ${CMAKE_CURRENT_SOURCE_DIR}/../../JUCE                  | JUCE root                                   |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| userModulePath              | @user-module                                            | User module root                            |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| vulkanPath                  | ${CMAKE_CURRENT_SOURCE_DIR}/../../Vulkan                | Vulkan SDK root                             |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| juceVersion                 | 8.0.17                                                  | Required JUCE version, exact                |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| manufacturerCode            | JRNG                                                    | Four-character manufacturer code            |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| pluginCode                  | EVE.                                                    | Four-character plugin code                  |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| bundleIdentifier            | @bundleIdentifier                                       | Bundle identifier                           |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| icon                        | `${CMAKE_CURRENT_SOURCE_DIR}/Source/icons/end-icon.png` | Plugin icon, 512pt                          |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| targetName                  | EVE                                                     | CMake target name                           |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| productName                 | @productName                                            | JUCE PRODUCT_NAME                           |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| vst3Categories              | Fx                                                      | VST3 plugin categories                      |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| aaxCategory                 | AAX_ePlugInCategory_Effect                              | AAX plugin category                         |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| isSynth                     | FALSE                                                   | Plugin is a synthesizer                     |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| needsMidiInput              | FALSE                                                   | Plugin accepts MIDI                         |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| needsMidiOutput             | FALSE                                                   | Plugin produces MIDI                        |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| isMidiEffect                | FALSE                                                   | Plugin processes MIDI only                  |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| editorWantsKeyboardFocus    | TRUE                                                    | Editor requires keyboard focus              |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| copyPluginAfterBuild        | FALSE                                                   | JUCE copy step, replaced by CAST post-build |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| interproceduralOptimization | ON                                                      | CMAKE_INTERPROCEDURAL_OPTIMIZATION          |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| compileJobMemory            | 1280                                                    | Compile pool RAM per job, MiB               |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| precompiledHeader           | JuceHeader.h                                            | Project-source precompiled header           |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
-| cygwinPtyManifest           | cygwinPTY/cast/spell.md                                 | Manifest of the MSYS2 and Cygwin pty helper |
-+-----------------------------+---------------------------------------------------------+---------------------------------------------+
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| key                         | value                                             | description                                 |
++=============================+===================================================+=============================================+
+| minimumVersion              | 4.2.0                                             | CMake minimum version                       |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| cxxStandard                 | 17                                                | C++ language standard                       |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| deploymentTarget            | `11.0`                                            | Minimum macOS deployment target             |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| architecture                | x86_64;arm64                                      | macOS architectures                         |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| msvcRuntime                 | `MultiThreaded$<$<CONFIG:Debug>:Debug>`           | MSVC runtime library selection              |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| projectDescription          | EVE Audio Plugin                                  | Project description                         |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| companyCopyright            | (c) 2025 @companyName. All rights reserved.       | Company copyright notice                    |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| companyName                 | @companyName                                      | Company name, plain text                    |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| legalCompanyName            | @legalCompanyName                                 | Legal company name, plain text              |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| modulePath                  | @module-path                                      | Module root                                 |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| vulkanPath                  | ${CMAKE_CURRENT_SOURCE_DIR}/../../Vulkan          | Vulkan SDK root                             |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| moduleInfoFile              | ${CMAKE_CURRENT_SOURCE_DIR}/moduleinfo.json       | VST3 moduleinfo.json path                   |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| auPlistFile                 | ${CMAKE_CURRENT_SOURCE_DIR}/AU-Info.plist         | AU Info.plist path                          |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| plistFile                   | ${CMAKE_CURRENT_SOURCE_DIR}/Standalone-Info.plist | Standalone Info.plist path                  |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| winIconFile                 | EVE.ico                                           | Windows icon file name                      |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| resourceFile                | ${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc                | Windows version resource path               |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| fileVersion                 | 0,0,1,0                                           | Windows file and product version            |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| bundleIdentifier            | @bundleIdentifier                                 | Bundle identifier                           |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| targetName                  | @productName                                      | CMake target name                           |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| productName                 | @productName                                      | Output product name                         |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| interproceduralOptimization | ON                                                | CMAKE_INTERPROCEDURAL_OPTIMIZATION          |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| compileJobMemory            | 1280                                              | Compile pool RAM per job, MiB               |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| cygwinPtyManifest           | cygwinPTY/cast/spell.md                           | Manifest of the MSYS2 and Cygwin pty helper |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
 
 ## toolchain
 
@@ -298,172 +298,110 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | identicalCodeFolding | Release       |             | /OPT:ICF | Fold identical COMDATs                |
 +----------------------+---------------+-------------+----------+---------------------------------------+
 
-## user module
+## modules
 
-+--------------+-----------------------+--------------------------------------------------------------+
-| root         | name                  | description                                                  |
-+==============+=======================+==============================================================+
-| @user-module | jam_core              | JAM Core                                                     |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_events            | Clean-room MessageManager, Timer, MessageUpdater,            |
-|              |                       | ChangeBroadcaster, and IPC                                   |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_audio_devices     | JAM Audio Device Abstractions                                |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_debug             | Debug instruments — console, log, model monitor              |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_data_structures   | Properties management and data model utilities — model,      |
-|              |                       | parameters                                                   |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_dsp               | DSP processors — filters, waveshaping, hysteresis modelling, |
-|              |                       | transient control, oversampling, FIR, noise generation,      |
-|              |                       | spectrum analysis                                            |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_gui_basics        | GUI foundation — Component, Window, widgets and style        |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_graphics          | Graphics utilities, blur, shadows, colours, fonts, mesh      |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_animation         | Foundation animation classes (AnimationBase,                 |
-|              |                       | AnimationScrollingText)                                      |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_vulkan            | Vulkan rendering backend                                     |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_style             | JAM Style — colour, font, icon and metric ids                |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_markdown          | Clean-room native CommonMark + GFM markdown parsing and      |
-|              |                       | rendering                                                    |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_document          | Universal line break and reflow over jam::Document (UAX #14) |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_web               | HTML authored-subset and CSS Syntax Level 3 subset           |
-|              |                       | tokenizers and parsers                                       |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_plugin_bootstrap  | Document-driven plugin bootstrap — view construction, style  |
-|              |                       | management, plugin editor base, standalone shell             |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_pdf               | Clean-room PDF document model, writer and graphics context   |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_mermaid_diagram   | Clean-room native mermaid diagram parsing over jam::Document |
-|              |                       | producing the semantic Element tree                          |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_markdown_graphics | Markdown and mermaid materialisation, layout and view        |
-|              |                       | component                                                    |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_terminal          | VT read-side engine, TTY, protocol                           |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_fuzzy             | Fuzzy search and fzf-algorithm matching engine               |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_profiler          | Profiler zones — per-thread rings drained to durations       |
-|              |                       | per zone                                                     |
-+--------------+-----------------------+--------------------------------------------------------------+
-| @user-module | jam_finder            | JAM Finder                                                   |
-+--------------+-----------------------+--------------------------------------------------------------+
-
-## juce module
-
-+--------------+--------------------+------------------------------------------------------------+
-| name         | value              | description                                                |
-+==============+====================+============================================================+
-| audioUtils   | juce_audio_utils   | Classes for audio-related GUI and miscellaneous tasks.     |
-+--------------+--------------------+------------------------------------------------------------+
-| audioDevices | juce_audio_devices | Classes to play and record from audio and MIDI I/O devices |
-+--------------+--------------------+------------------------------------------------------------+
-| dsp          | juce_dsp           | Classes for audio buffer manipulation, digital audio       |
-|              |                    |  processing, filtering, oversampling, fast math functions  |
-|              |                    |  etc.                                                      |
-+--------------+--------------------+------------------------------------------------------------+
+| root         | name                  | dependencies                                                                                                              | description                                                                                                                            |
+| ------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| @module-path | jam_core              | Threads::Threads                                                                                                          | JAM Core                                                                                                                               |
+| @module-path | jam_events            | jam_core                                                                                                                  | Clean-room MessageManager, Timer, MessageUpdater, ChangeBroadcaster, and IPC                                                           |
+| @module-path | jam_data_structures   | jam_core jam_events                                                                                                       | Properties management and data model utilities — model, parameters                                                                     |
+| @module-path | jam_document          | jam_core                                                                                                                  | Universal line break and reflow over jam::Document (UAX #14)                                                                           |
+| @module-path | jam_web               | jam_core                                                                                                                  | HTML authored-subset and CSS Syntax Level 3 subset tokenizers and parsers                                                              |
+| @module-path | jam_style             | jam_core                                                                                                                  | JAM Style — colour, font, icon and metric ids                                                                                          |
+| @module-path | jam_audio_basics      | jam_core                                                                                                                  | JAM Audio Basics                                                                                                                       |
+| @module-path | jam_graphics          | jam_core jam_data_structures jam_events jam_style                                                                         | Graphics utilities, blur, shadows, colours, fonts, mesh                                                                                |
+| @module-path | jam_gui_basics        | jam_core jam_events jam_graphics jam_data_structures jam_style jam_document                                               | GUI foundation — Component, Window, widgets and style                                                                                  |
+| @module-path | jam_audio_devices     | jam_core jam_events jam_data_structures jam_audio_basics                                                                  | JAM Audio Device Abstractions                                                                                                          |
+| @module-path | jam_audio_formats     | jam_core jam_events jam_audio_basics                                                                                      | JAM Audio Formats                                                                                                                      |
+| @module-path | jam_markdown          | jam_core jam_document jam_web                                                                                             | Clean-room native CommonMark + GFM markdown parsing and rendering                                                                      |
+| @module-path | jam_audio_processors  | jam_core jam_audio_basics jam_data_structures jam_gui_basics jam_markdown jam_style jam_web                               | JAM Audio Processors                                                                                                                   |
+| @module-path | jam_audio_utils       | jam_core jam_events jam_graphics jam_gui_basics jam_audio_basics jam_audio_devices jam_audio_formats jam_audio_processors | JAM Audio Utils                                                                                                                        |
+| @module-path | jam_plugin_client     | jam_core jam_events jam_gui_basics jam_audio_basics jam_audio_devices jam_audio_processors jam_audio_utils                | JAM Plugin Client                                                                                                                      |
+| @module-path | jam_debug             | jam_core jam_events jam_data_structures jam_graphics jam_gui_basics jam_style                                             | Debug instruments — console, log, model monitor                                                                                        |
+| @module-path | jam_dsp               | jam_core jam_events jam_audio_basics                                                                                      | DSP processors — filters, waveshaping, hysteresis modelling, transient control, oversampling, FIR, noise generation, spectrum analysis |
+| @module-path | jam_animation         | jam_core jam_events jam_graphics jam_gui_basics                                                                           | Foundation animation classes (AnimationBase, AnimationScrollingText)                                                                   |
+| @module-path | jam_vulkan            | jam_core jam_events jam_graphics jam_data_structures                                                                      | Vulkan rendering backend                                                                                                               |
+| @module-path | jam_pdf               | jam_core jam_data_structures jam_graphics                                                                                 | Clean-room PDF document model, writer and graphics context                                                                             |
+| @module-path | jam_mermaid_diagram   | jam_core jam_document jam_web                                                                                             | Clean-room native mermaid diagram parsing over jam::Document producing the semantic Element tree                                       |
+| @module-path | jam_terminal          | jam_core jam_events jam_data_structures                                                                                   | VT read-side engine, TTY, protocol                                                                                                     |
+| @module-path | jam_markdown_graphics | jam_core jam_document jam_graphics jam_gui_basics jam_markdown jam_mermaid_diagram jam_style jam_terminal                 | Markdown and mermaid materialisation, layout and view component                                                                        |
+| @module-path | jam_fuzzy             | jam_core                                                                                                                  | Fuzzy search and fzf-algorithm matching engine                                                                                         |
+| @module-path | jam_profiler          | jam_core jam_markdown                                                                                                     | Profiler zones — per-thread rings drained to durations per zone                                                                        |
+| @module-path | jam_finder            | jam_core jam_gui_basics jam_fuzzy jam_markdown jam_markdown_graphics jam_style jam_terminal                               | JAM Finder                                                                                                                             |
 
 ## source
 
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| name                    | value                            | description                                                                 |
-+=========================+==================================+=============================================================================+
-| processorHeader         | Source/EVEProcessor.h            | juce::AudioProcessor plugin entry class declaration                         |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| processorSource         | Source/EVEProcessor.cpp          | juce::AudioProcessor plugin entry, state serialization, createPluginFilter  |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| terminalProcessorHeader | Source/EVETerminalProcessor.h    | Terminal processor class declaration                                        |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| terminalProcessorSource | Source/EVETerminalProcessor.cpp  | Terminal processor chain: clock, shell, engine ring, history and live lanes |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| terminalMemoryTTYHeader | Source/TerminalMemoryTTY.h       | Replay TTY class declaration                                                |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| terminalMemoryTTYSource | Source/TerminalMemoryTTY.cpp     | Replay TTY: records the shell output, then replays it from memory           |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| shellIntegrationHeader  | Source/ShellIntegration.h        | Shell integration class declaration                                         |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| shellIntegrationSource  | Source/ShellIntegration.cpp      | Shell integration: scripts, start directory, shell arguments, environment   |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| viewHeader              | Source/EVEView.h                 | Plugin editor class declaration, jam::PluginEditor                          |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| viewSource              | Source/EVEView.cpp               | Plugin editor — theme, component registry and view construction             |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| standaloneAppHeader     | Source/EVEStandaloneApp.h        | Standalone app class declaration, jam::AudioStandaloneApp                   |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| standaloneAppSource     | Source/EVEStandaloneApp.cpp      | Standalone app: plugin state file in the user settings directory            |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| identifiersSource       | Source/generated/Identifiers.cpp | Product identifier vocabulary definitions                                   |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
-| filesSource             | Source/generated/Files.cpp       | Product asset file name definitions                                         |
-+-------------------------+----------------------------------+-----------------------------------------------------------------------------+
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| name                    | value                               | description                                                                 |
++=========================+=====================================+=============================================================================+
+| processorHeader         | Source/EVEProcessor.h               | jam::AudioProcessor plugin entry class declaration                          |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| processorSource         | Source/EVEProcessor.cpp             | jam::AudioProcessor plugin entry, state serialization, createPluginFilter   |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| terminalProcessorHeader | Source/EVETerminalProcessor.h       | Terminal processor class declaration                                        |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| terminalProcessorSource | Source/EVETerminalProcessor.cpp     | Terminal processor chain: clock, shell, engine ring, history and live lanes |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| terminalMemoryTTYHeader | Source/TerminalMemoryTTY.h          | Replay TTY class declaration                                                |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| terminalMemoryTTYSource | Source/TerminalMemoryTTY.cpp        | Replay TTY: records the shell output, then replays it from memory           |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| shellIntegrationHeader  | Source/ShellIntegration.h           | Shell integration class declaration                                         |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| shellIntegrationSource  | Source/ShellIntegration.cpp         | Shell integration: scripts, start directory, shell arguments, environment   |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| viewHeader              | Source/EVEView.h                    | Plugin editor class declaration, jam::PluginEditor                          |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| viewSource              | Source/EVEView.cpp                  | Plugin editor — theme, component registry and view construction             |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| identifiersSource       | Source/generated/Identifiers.cpp    | Product identifier vocabulary definitions                                   |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| filesSource             | Source/generated/Files.cpp          | Product asset file name definitions                                         |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+| pluginMetadataSource    | Source/generated/PluginMetadata.cpp | Plugin metadata definition                                                  |
++-------------------------+-------------------------------------+-----------------------------------------------------------------------------+
+
+## standalone source
+
++---------------------+-----------------------------+------------------------------------------------------------------+
+| name                | value                       | description                                                      |
++=====================+=============================+==================================================================+
+| standaloneAppHeader | Source/EVEStandaloneApp.h   | Standalone app class declaration, jam::ApplicationBase           |
++---------------------+-----------------------------+------------------------------------------------------------------+
+| standaloneAppSource | Source/EVEStandaloneApp.cpp | Standalone app: plugin state file in the user settings directory |
++---------------------+-----------------------------+------------------------------------------------------------------+
 
 ## macro
 
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| name                                      | value                                                          | description                                    |
-+===========================================+================================================================+================================================+
-| dontSetUsingJuceNamespace                 | DONT_SET_USING_JUCE_NAMESPACE=1                                | No using namespace juce in JuceHeader.h        |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| jamUsingOversampling                      | JAM_USING_OVERSAMPLING=0                                       | JAM oversampling feature                       |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| jamUsingMultiOrientation                  | JAM_USING_MULTI_ORIENTATION=0                                  | JAM portrait/landscape orientation             |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| jamVulkanRuntimeShaderCompiler            | JAM_VULKAN_RUNTIME_SHADER_COMPILER=0                           | JAM runtime SPIR-V shader compilation          |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| juceUseCustomPluginStandaloneApp          | JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1                        | Custom standalone app entry point              |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| jamUseCustomStandaloneApp                 | JAM_USE_CUSTOM_STANDALONE_APP=1                                | Custom JAM standalone app entry point          |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| juceVst3CanReplaceVst2                    | JUCE_VST3_CAN_REPLACE_VST2=0                                   | VST3 does not replace the VST2 plugin          |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| jucePluginAaxDisableDefaultSettingsChunks | JucePlugin_AAXDisableDefaultSettingsChunks=1                   | AAX default settings chunks disabled           |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| juceStrictRefCountedPointer               | JUCE_STRICT_REFCOUNTEDPOINTER=1                                | Strict ReferenceCountedObjectPtr casting       |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| juceWebBrowser                            | JUCE_WEB_BROWSER=0                                             | WebBrowserComponent support                    |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| juceUseCurl                               | JUCE_USE_CURL=0                                                | libcurl for http on Linux                      |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| juceDontDeclareProjectInfo                | JUCE_DONT_DECLARE_PROJECTINFO=1                                | No auto-generated ProjectInfo namespace        |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| vmaVulkanVersion                          | VMA_VULKAN_VERSION=1002000                                     | Vulkan version for Vulkan Memory Allocator     |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| debug                                     | `$<$<CONFIG:Debug>:DEBUG=1>`                                   | Debug configuration                            |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| ndebug                                    | `$<$<CONFIG:Release>:NDEBUG=1>`                                | Release configuration                          |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| configDirectory                           | `CAST_CONFIG_DIRECTORY=.config/$<IF:$<CONFIG:Debug>,dev,end>`  | Config root relative to home, by build type    |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| win32LeanAndMean                          | `$<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN=1>`              | Exclude rarely used Windows headers            |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| crtSecureNoWarnings                       | `$<$<PLATFORM_ID:Windows>:_CRT_SECURE_NO_WARNINGS=1>`          | C runtime deprecation warnings off             |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| winver                                    | `$<$<PLATFORM_ID:Windows>:WINVER=_WIN32_WINNT_WIN10>`          | Windows API version, same as JUCE              |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| win32Ie                                   | `$<$<PLATFORM_ID:Windows>:_WIN32_IE=0x0A00>`                   | Windows IE platform version                    |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| juceCoreIncludeNativeHeaders              | `$<$<PLATFORM_ID:Windows>:JUCE_CORE_INCLUDE_NATIVE_HEADERS=1>` | Native platform headers in juce_core           |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| juceGraphicsIncludeDirect2dHelpers        | `$<$<PLATFORM_ID:Windows>:JUCE_GRAPHICS_INCLUDE_DIRECT2D_HEL   | Direct2D helper visibility, from the JAM patch |
-|                                           | PERS=1>`                                                       |                                                |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| juceCoreIncludeComSmartPtr                | `$<$<PLATFORM_ID:Windows>:JUCE_CORE_INCLUDE_COM_SMART_PTR=1>   | Windows COM smart pointer helpers              |
-|                                           | `                                                              |                                                |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| jamUsingProfiler                          | `$<$<BOOL:${CAST_PROFILE}>:JAM_USING_PROFILER=1>`              | Profiler zones, profile builds only            |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
-| eveUsingReplay                            | `$<$<BOOL:${CAST_REPLAY}>:EVE_USING_REPLAY=1>`                 | Replay TTY, replay builds only                 |
-+-------------------------------------------+----------------------------------------------------------------+------------------------------------------------+
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| name                            | value                                                         | description                                 |
++=================================+===============================================================+=============================================+
+| jamUsingOversampling            | JAM_USING_OVERSAMPLING=0                                      | JAM oversampling feature                    |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| jamUsingMultiOrientation        | JAM_USING_MULTI_ORIENTATION=0                                 | JAM portrait/landscape orientation          |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| jamVulkanRuntimeShaderCompiler  | JAM_VULKAN_RUNTIME_SHADER_COMPILER=0                          | JAM runtime SPIR-V shader compilation       |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| jamUseCustomPluginStandaloneApp | JAM_USE_CUSTOM_PLUGIN_STANDALONE_APP=1                        | Custom JAM standalone app entry point       |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| vmaVulkanVersion                | VMA_VULKAN_VERSION=1002000                                    | Vulkan version for Vulkan Memory Allocator  |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| debug                           | `$<$<CONFIG:Debug>:DEBUG=1>`                                  | Debug configuration                         |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| configDirectory                 | `CAST_CONFIG_DIRECTORY=.config/$<IF:$<CONFIG:Debug>,dev,end>` | Config root relative to home, by build type |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| win32LeanAndMean                | `$<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN=1>`             | Exclude rarely used Windows headers         |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| crtSecureNoWarnings             | `$<$<PLATFORM_ID:Windows>:_CRT_SECURE_NO_WARNINGS=1>`         | C runtime deprecation warnings off          |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| winver                          | `$<$<PLATFORM_ID:Windows>:WINVER=_WIN32_WINNT_WIN10>`         | Windows API version                         |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| win32Ie                         | `$<$<PLATFORM_ID:Windows>:_WIN32_IE=0x0A00>`                  | Windows IE platform version                 |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| jamUsingProfiler                | `$<$<BOOL:${CAST_PROFILE}>:JAM_USING_PROFILER=1>`             | Profiler zones, profile builds only         |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
+| eveUsingReplay                  | `$<$<BOOL:${CAST_REPLAY}>:EVE_USING_REPLAY=1>`                | Replay TTY, replay builds only              |
++---------------------------------+---------------------------------------------------------------+---------------------------------------------+
 
 ## include
 
@@ -477,27 +415,138 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 
 ## layout glob
 
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| name      | value                                              | description                                               |
-+===========+====================================================+===========================================================+
-| markdown  | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.md`   | Component and parameter markdown tables                   |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| css       | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.css`  | View stylesheets                                          |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| xml       | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.xml`  | Default settings XML                                      |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| html      | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.html` | Settings HTML layout                                      |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| svg       | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.svg`  | View layout graphics SVG                                  |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| buttons   | `${CMAKE_CURRENT_SOURCE_DIR}/Source/buttons/*.svg` | Product SVG button states — normal, over, down            |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| jamSvg    | `${CAST_USER_MODULE_PATH}/resources/svg/*.svg`     | Shared JAM SVG icons                                      |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| symbols   | `${CMAKE_CURRENT_SOURCE_DIR}/Source/fonts/*.ttf`   | Bundled Display, DisplayMono, DisplaySerif,               |
-|           |                                                    | DisplaySerifMono, Nerd Font and Noto faces                |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| shell     | `${CMAKE_CURRENT_SOURCE_DIR}/Source/shell/*`       | Shell integration hook scripts                            |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
-| cygwinPty | `${CMAKE_CURRENT_SOURCE_DIR}/Source/windows/*.zip` | MSYS2 and Cygwin pty helper archive, packed by cygwinPTY/ |
-+-----------+----------------------------------------------------+-----------------------------------------------------------+
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| name      | value                                                    | description                                               |
++===========+==========================================================+===========================================================+
+| markdown  | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.md`         | Component and parameter markdown tables                   |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| css       | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.css`        | View stylesheets                                          |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| xml       | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.xml`        | Default settings XML                                      |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| html      | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.html`       | Settings HTML layout                                      |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| svg       | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.svg`        | View layout graphics SVG                                  |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| buttons   | `${CMAKE_CURRENT_SOURCE_DIR}/Source/buttons/*.svg`       | Product SVG button states — normal, over, down            |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| jamSvg    | `${CMAKE_CURRENT_SOURCE_DIR}/../jam/resources/svg/*.svg` | Shared JAM SVG icons                                      |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| symbols   | `${CMAKE_CURRENT_SOURCE_DIR}/Source/fonts/*.ttf`         | Bundled Display, DisplayMono, DisplaySerif,               |
+|           |                                                          | DisplaySerifMono, Nerd Font and Noto faces                |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| shell     | `${CMAKE_CURRENT_SOURCE_DIR}/Source/shell/*`             | Shell integration hook scripts                            |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+| cygwinPty | `${CMAKE_CURRENT_SOURCE_DIR}/Source/windows/*.zip`       | MSYS2 and Cygwin pty helper archive, packed by cygwinPTY/ |
++-----------+----------------------------------------------------------+-----------------------------------------------------------+
+
+## icons
+
+| value                                                 |
+| ----------------------------------------------------- |
+| ${CMAKE_CURRENT_SOURCE_DIR}/Source/icons/end-icon.png |
+
+## shader binary
+
+| value                    |
+| ------------------------ |
+| ${CAST_SHADER_SPV_FILES} |
+
+## app binary
+
+| value                    |
+| ------------------------ |
+| ${CAST_LAYOUT_FILES}     |
+| ${CAST_SHADER_SPV_FILES} |
+
+## plugin
+
+| key                | value             |
+| ------------------ | ----------------- |
+| productName        | @productName      |
+| vendor             | @companyName      |
+| url                | @productWebsite   |
+| version            | @versionString    |
+| bundleIdentifier   | @bundleIdentifier |
+| pluginId           | @bundleIdentifier |
+| vst3ClassId        | @vst3ClassId      |
+| category           | @category         |
+| manufacturerCode   | 0x4a524e47u       |
+| pluginCode         | 0x4556452eu       |
+| isSynth            | false             |
+| wantsMidiInput     | false             |
+| producesMidiOutput | false             |
+| isMidiEffect       | false             |
+| numInputChannels   | 2                 |
+| numOutputChannels  | 2                 |
+
+## vst3 info
+
+| key         | value           |
+| ----------- | --------------- |
+| productName | @productName    |
+| vendor      | @companyName    |
+| url         | @productWebsite |
+| version     | @versionString  |
+| classId     | @vst3ClassId    |
+| category    | @category       |
+| sdkVersion  | VST 3.8.0       |
+| cardinality | 2147483647      |
+
+## version resource
+
+| key             | value          |
+| --------------- | -------------- |
+| CompanyName     | @companyName   |
+| FileDescription | @productName   |
+| FileVersion     | @versionString |
+| ProductName     | @productName   |
+| ProductVersion  | @versionString |
+
+## au components
+
+| key             | value               |
+| --------------- | ------------------- |
+| vendor          | @companyName        |
+| productName     | @productName        |
+| factoryFunction | JamAudioUnitFactory |
+| manufacturer    | JRNG                |
+| subtype         | EVE.                |
+| auType          | aufx                |
+| auVersion       | 1                   |
+| sandboxSafe     | false               |
+| networkClient   | true                |
+| fileReadWrite   | true                |
+
+## property list
+
+| key                        | type   | value             | description            |
+| -------------------------- | ------ | ----------------- | ---------------------- |
+| CFBundleExecutable         | string | @productName      | Executable name        |
+| CFBundleIdentifier         | string | @bundleIdentifier | Bundle identifier      |
+| CFBundleName               | string | @productName      | Bundle name            |
+| CFBundlePackageType        | string | BNDL              | Bundle package type    |
+| CFBundleSignature          | string | ????              | Bundle signature       |
+| CFBundleShortVersionString | string | @versionString    | Short version string   |
+| CFBundleVersion            | string | @versionString    | Build version string   |
+| NSHighResolutionCapable    | bool   | true              | Retina display support |
+
+## standalone property list
+
+| key                        | type   | value             | description            |
+| -------------------------- | ------ | ----------------- | ---------------------- |
+| CFBundleExecutable         | string | @productName      | Executable name        |
+| CFBundleIdentifier         | string | @bundleIdentifier | Bundle identifier      |
+| CFBundleName               | string | @productName      | Bundle name            |
+| CFBundlePackageType        | string | APPL              | Bundle package type    |
+| CFBundleSignature          | string | ????              | Bundle signature       |
+| CFBundleIconFile           | string | EVE.icns          | Bundle icon file       |
+| CFBundleShortVersionString | string | @versionString    | Short version string   |
+| CFBundleVersion            | string | @versionString    | Build version string   |
+| NSHighResolutionCapable    | bool   | true              | Retina display support |
+
+## plugin target
+
+| value           |
+| --------------- |
+| ${CAST_FORMATS} |

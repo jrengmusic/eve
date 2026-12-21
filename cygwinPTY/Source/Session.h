@@ -8,7 +8,7 @@
  * The constructor starts a thread. The thread opens the shell, copies the output of the shell to the standard output,
  * and stops the message loop when the output ends. Host input goes to the master of the pseudo terminal.
  */
-class Session : private juce::AsyncUpdater
+class Session : private jam::AsyncUpdater
 {
 public:
     /**
@@ -20,7 +20,7 @@ public:
      * @param newBufferSize   Capacity in bytes of the size ring and of the stdio rings. The host passes it on the command line.
      * @param shellArguments  Shell program, followed by its arguments.
      */
-    Session (const Runtime& sessionRuntime, HANDLE sizeHandle, std::int64_t packedWinsize, int newBufferSize, const juce::StringArray& shellArguments);
+    Session (const Runtime& sessionRuntime, HANDLE sizeHandle, int64_t packedWinsize, int newBufferSize, jam::Strings shellArguments);
 
     /** @brief Waits for the reader thread to end, then closes the master descriptor. */
     ~Session() override;
@@ -84,14 +84,14 @@ private:
     /**
      * @brief Applies each complete packed size in the size ring to the window size of the master.
      *
-     * The call applies each complete packed size record to the master via `ioctl`.
+     * The call sets each size on the master via `ioctl`.
      * When the call consumes at least one record and `shell > 0`, it sends `SIGWINCH` (`windowChangeSignal`) to `shell`.
      * A partial record stays in the ring for the next call.
      */
-    void applySizes();
+    void setWinsize();
 
-    /** @brief Sends the hangup signal to the shell. */
-    void applyHangup();
+    /** @brief Number of the POSIX hangup signal. It ends the shell when the host closes the standard streams or the relays do not open. */
+    static constexpr int hangupSignal { 1 };
 
     /**
      * @brief Runs when the shell exits. Moves the helper into the process group of the shell, then creates a new session.
@@ -104,7 +104,7 @@ private:
      * @param packed  Packed window size.
      * @return        Window size in the layout of the pseudo terminal.
      */
-    static Winsize getWinsize (std::int64_t packed);
+    static Winsize getWinsize (int64_t packed);
 
     /**
      * @brief Capacity in bytes of the size ring and of both rings of the stdio server.
@@ -114,22 +114,19 @@ private:
      */
     const int bufferSize;
 
-    /** @brief Longest period between two readiness ticks of the stdio and size readers, in milliseconds. */
-    static constexpr double maximumPeriodMilliseconds { 1.0 };
-
     /** @brief Runtime that the session calls. The session does not own it. */
     const Runtime& runtime;
     /** @brief Size pipe from the host. The session closes it. */
     const std::unique_ptr<void, decltype (&CloseHandle)> sizePipe;
     /** @brief Shell program and its arguments, as passed to the constructor. */
-    const juce::StringArray arguments;
+    const jam::Strings arguments;
     /** @brief Window size of the pseudo terminal at its creation. */
     const Winsize startSize;
     /** @brief Master descriptor of the pseudo terminal. openShell() sets it. -1 until then. */
     int master { -1 };
     /** @brief Process id of the shell. openShell() sets it. Not positive until then. */
     int shell { -1 };
-    /** @brief Ring of packed window sizes from the size pipe. applySizes() reads it. */
+    /** @brief Ring of packed window sizes from the size pipe. setWinsize() reads it. */
     jam::ByteFIFO sizes;
     /** @brief Standard streams of the helper. Host input goes to the master, and master output goes to the standard output. */
     jam::StdioServer stdio;
@@ -140,5 +137,5 @@ private:
     /** @brief Handle of the shell process, opened with SYNCHRONIZE access. */
     std::unique_ptr<void, decltype (&CloseHandle)> shellProcess { nullptr, &CloseHandle };
     /** @brief Readiness source of the shell process. Its callback releases the terminal. */
-    jam::AsyncUpdater::Source shellExit;
+    jam::SerialContext::Source shellExit;
 };

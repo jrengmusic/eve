@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 
 /**
  * @brief Replay TTY. It records the shell output through the platform TTY, then serves the record from memory.
@@ -46,7 +46,7 @@ public:
      */
     bool open (const jam::SerialContext* context, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, std::string_view shell,
                std::string_view args, std::string_view workingDirectory,
-               const juce::StringPairArray& environment) override;
+               const jam::HashMap<jam::String, jam::String>& environment) override;
 
     /** @brief Closes the platform TTY. */
     int close() override;
@@ -104,7 +104,7 @@ private:
     jam::ByteFIFO fixture;
 
     /** @brief Signalled when the platform TTY reports the end of the output. It resets manually, so `isOpen()` can test it. */
-    juce::WaitableEvent recorded { true };
+    jam::WaitableEvent recorded { true };
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TerminalMemoryTTY)
+    JAM_DECLARE_NON_COPYABLE (TerminalMemoryTTY)
 };

@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <jam.h>
 #include "generated/Generated.h"
 
 /**
@@ -8,17 +8,17 @@
  *
  * `process()` runs the `jam::TerminalProcessor`. The processor decodes the TTY output into the rows of the buffer.
  * `writePendingData()` moves the history rows of the buffer and the image records of the processor into the swap.
- * The view pulls through the getter in `userInterfaceGetters`. The getter gives the swap, the live slots lane and the Model.
+ * The view pulls through `terminalGetters`. The getters give the swap, the live slots lane, the tree and the parameters of the Model.
  * The view sends input bytes through the `write` event under the `terminalInput` key of the chain events. The bytes wait in `pendingInput`, and they enter the fixed input lane as it has room, in order.
  *
  * @par Model lane
- * The object owns a terminal `jam::Model`, `state`. Its tree is the `terminal` child of the APVTS state of the model.
- * The constructor adds the parameters of the `parametersLayout` document to `state` through `jam::ModelLayout::addParameters`.
- * The events store each value on `state`. The decoder fires them on the clock. The swap write in `handleAsyncUpdate()` fires the grid events and the boundary events of the swap.
- * The Model does not run its own timer. The text editor getter in `userInterfaceGetters` flushes it, `prepare()` flushes it at its end, and `flush()` flushes it under the message manager lock.
+ * The object owns a terminal `jam::Model`, `terminalModel`. Its tree is the `terminal` child of the state tree of the model.
+ * The constructor adds the parameters of the `parametersLayout` document to `terminalModel` through `jam::ModelLayout::addParameters`.
+ * The events store each value on `terminalModel`. The decoder fires them on the clock. The swap write in `handleAsyncUpdate()` fires the grid events and the boundary events of the swap.
+ * The Model flushes the stored values to its tree on the message thread.
  *
  * @par Clock
- * The object owns its clock, `jam::VirtualDevice device`. The object is the `juce::AudioIODeviceCallback` of the clock.
+ * The object owns its clock, `jam::VirtualDevice device`. The object is the `jam::AudioIODeviceCallback` of the clock.
  * The tick, `audioDeviceIOCallbackWithContext`, runs `process()` on the serial context of the device.
  * The TTY readiness source runs on the same context. Its callback calls `device.clock (numSamples)`.
  * `numSamples` is the number of bytes that the TTY reports as ready.
@@ -31,29 +31,31 @@
  */
 class EVETerminalProcessor
     : private jam::SerialContext
-    , private juce::AudioIODeviceCallback
+    , private jam::AudioIODeviceCallback
 {
 public:
     /**
-     * @brief Builds the Model lane, registers the events, the user interface getters and the chain events.
+     * @brief Builds the Model lane, registers the events, the terminal getters and the chain events.
      *
      * The constructor binds `bypass` to the atomic of the bypass parameter in the model.
-     * It builds `state` on the `terminal` child of the model state, stops the timer of `state`, and adds the parameters of the `parametersLayout` document to it.
+     * It builds `terminalModel` on the `terminal` child of the model state, and adds the parameters of the `parametersLayout` document to it.
      *
      * @param processorToUse  Processor that owns this object. The object reads its wrapper type in profile builds.
      * @param modelToUse      Model that holds the bypass parameter and the history capacity.
      */
-    EVETerminalProcessor (juce::AudioProcessor& processorToUse, jam::AudioModel& modelToUse);
+    EVETerminalProcessor (jam::AudioProcessor& processorToUse, jam::AudioModel& modelToUse);
 
     /**
-     * @brief Destroys the members in the reverse order of their declaration.
+     * @brief Cancels the pending update, because the update uses members that the destructor destroys before the base class.
      *
-     * `ttyResize` and `tty` are declared after `device`, so they are destroyed before `device`.
-     * The destructor does not call `releaseResources()`. The TTY destructor closes its session.
+     * The TTY destructor closes its session.
      */
     ~EVETerminalProcessor() override;
 
+    /** @brief Returns the terminal Model. A write to its tree runs on the message thread only. */
     jam::Model& getModel() noexcept;
+    /** @brief Returns the terminal Model for a read, such as the state snapshot of the processor. */
+    const jam::Model& getModel() const noexcept;
 
     /**
      * @brief Stops the clock, then opens the TTY and the clock when the window size is valid.
@@ -85,10 +87,11 @@ public:
     /**
      * @brief Joins the Model lane to a restored state tree.
      *
-     * When @p newState has a `terminal` child, `state` takes the values of that child, and the child leaves @p newState.
-     * The tree of `state` then moves from its parent to @p newState.
+     * When @p newState has a `terminal` child, `terminalModel` takes the values of that child, and the child leaves @p newState.
+     * A child tree that `terminalModel` does not hold is copied in first. The `cwd` value is set before the other values.
+     * The tree of `terminalModel` then moves from its parent to @p newState.
      *
-     * @param newState  State tree that the host restored. It receives the tree of `state`.
+     * @param newState  State tree that the host restored. It receives the tree of `terminalModel`.
      */
     void setState (jam::Properties newState);
 
@@ -103,14 +106,18 @@ public:
      */
     void applyCommands (const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void (const jam::Identifier&)>& callback);
 
+    /**
+     * @brief Delivers each finder request in the finder request lane to a callback.
+     * @param callback  Receives the `key=value;…` text of each request. The text is valid during the call only.
+     */
     void applyFinderRequests (const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void (std::string_view)>& callback);
 
     /**
-     * @brief Applies the grid events of the gridEvents lane to the gridStarts child of state.
+     * @brief Applies the grid events of the gridEvents lane to the gridStarts child of `terminalModel`.
      *
      * One write of the swap can queue several grid events, so the call applies each complete event in the lane.
-     * The view runs the call when the numGridEvents or the firstLine property changes. The tree of state changes only on the message thread, so the call runs there.
-     * The call then drops the grid starts that lie before the `firstLine` row of `state`. When the active grid start lies before that row, it takes the value of the first remaining grid start.
+     * The view runs the call when the numGridEvents or the firstLine property changes. The tree of `terminalModel` changes only on the message thread, so the call runs there.
+     * The call then drops the grid starts that lie before the `firstLine` row of `terminalModel`. When the active grid start lies before that row, it takes the value of the first remaining grid start.
      */
     void setGridEvents();
 
@@ -126,7 +133,7 @@ public:
     /**
      * @brief Types an open command with a file path into the shell, then submits the line.
      *
-     * The line is the command, one space, the path quoted for the shell in the `shell` row of `state`, and a carriage return.
+     * The line is the command, one space, the path quoted for the shell in the `shell` row of `terminalModel`, and a carriage return.
      * The call sends the line through addInput().
      *
      * @param command  Command text of the open command.
@@ -134,10 +141,16 @@ public:
      */
     void setOpenCommand (std::string_view command, std::string_view path);
 
+    /**
+     * @brief Answers a finder request of the shell. The reply enters the input lane, as typed input does.
+     * @param status     Exit status of the finder.
+     * @param key        Key of the `expect` list that accepted the selection.
+     * @param selection  Selected paths, one per line.
+     */
     void setFinderReport (int status, std::string_view key, std::string_view selection);
 
     /**
-     * @brief Returns the paths quoted for the shell in the `shell` row of `state`, joined by one space.
+     * @brief Returns the paths quoted for the shell in the `shell` row of `terminalModel`, joined by one space.
      * @param paths  The paths: absolute for a file drop, relative to the finder root for a fuzzy paste.
      * @return       UTF-8 text, for a paste at the caret.
      */
@@ -148,20 +161,20 @@ public:
      * @brief Returns the manifest file of a profile build.
      * @return File that the first command-line argument names, resolved against the working folder.
      */
-    static juce::File getManifestFile();
+    static jam::File getManifestFile();
 #endif
 
     jam::ViewManager::Getters
-        userInterfaceGetters;///< Getters for the view. The constructor adds the text editor getter and a `imagePreviewComponent` getter. The `imagePreviewComponent` getter, keyed by `images`, gives the swap and the Model. The text editor getter, keyed by `winsize`, flushes the Model lane, triggers the async update when synchronized output is off, gives the swap, the live slots and the Model, and runs setPendingInput().
-    jam::TerminalProcessor::Getters terminalGetters;
+        userInterfaceGetters;///< Getters that the view builder takes. This object adds none.
+    jam::TerminalProcessor::Getters terminalGetters;///< Getters that a text editor or an image preview binds to: `swap`, `liveSlots`, `terminal` and `parameter`.
     jam::ViewManager::Events
-        chainEvents;///< Events of the chain. The outer key is the event name, and the inner key is the event ID. The constructor adds the `write` event under `terminalInput`. It passes its bytes to `addInput()`.
+        chainEvents;///< Events of the chain. The outer key is the event name, and the inner key is the event ID. The constructor adds the `write` and `vBlank` events under `terminalInput`.
 
 private:
     /**
      * @brief Moves the history rows of the buffer and the image records of the processor into the swap.
      *
-     * The call passes the raw atomics of the `heldLine` and `heldImage` parameters of `state` to the swap, which loads them.
+     * The call passes the raw atomics of the `heldLine` and `heldImage` parameters of `terminalModel` to the swap, which loads them.
      * @return  `true` when the swap wrote at least one line, or when image records were waiting.
      */
     bool writePendingData();
@@ -185,50 +198,49 @@ private:
                                            float* const*,
                                            int,
                                            int,
-                                           const juce::AudioIODeviceCallbackContext&) override;
+                                           const jam::AudioIODeviceCallbackContext&) override;
 
     /**
-     * @brief Sizes the input lane, the command FIFO, the gridEvents lane and the decoder with `virtualBlockSize`.
+     * @brief Sizes the input lane, the command lane, the finder request lane, the gridEvents lane and the decoder with `virtualBlockSize`.
      *
      * When the winsize is valid, it runs prepare(winsize, historyCapacity), which prepares the buffer and the swap, and submits the TTY window size.
      * It does not open the TTY.
      */
-    void audioDeviceAboutToStart (juce::AudioIODevice*) override;
+    void audioDeviceAboutToStart (jam::AudioIODevice&) override;
 
     /** @brief Does nothing. */
     void audioDeviceStopped() override;
 
     /**
-     * @brief Writes the pending history rows to the swap, then stores the pending clipboard image number in the `clipboard` property of `state`.
+     * @brief Writes the pending history rows to the swap, then stores the pending clipboard image number in the `clipboard` row of `terminalModel`.
      *
      * The call reads the `pendingClipboard` parameter of the `terminal` tree before it runs `writePendingData()`.
      * It asks the device for a process when `writePendingData()` returns `true`.
-     * The `clipboard` property is stored on each call, whether or not an image waits.
+     * The `clipboard` row is stored on each call, whether or not an image waits.
      */
     void handleAsyncUpdate() override;
 
     /**
      * @brief Adds the event setters that copy the terminal state to the Model lane.
      *
-     * Each event of the list below takes an int. `storeValue` on `state` stores it under the key of the event. The events are
+     * Each event of the list below takes an int. `storeValue` on `terminalModel` stores it under the key of the event. The events are
      * `applicationCursor`, `bracketedPaste`, `mouseSgr`, `cursorVisible`, `alternateScreen`, `isRecording`, `shellExited`, `syncOutput`,
      * `autoWrap`, `originMode`, `insertMode`, `isWrapPending`, `mouseTracking`, `cursorShape`, `keyboardFlags`, `cursor`, `numPrompts`,
      * `activeLink`, `keyboardFlagsInactive`, `numKeyboardModesNormal`, `numKeyboardModesAlternate`, `savedCursorNormal` and `savedCursorAlternate`.
      * The `preview`, `title`, `foregroundProcess` and `cwd` events store the text.
-     * The `command` event writes the name and a zero byte to `commands`, then flushes `commands`. It then increments `numCommands` in `state`.
-     * It does this only when the name is not empty and `commands` has room for it.
+     * The `command` event writes a name that is not empty to `commands` through addToLane(), which then increments `numCommands`.
+     * The `finderRequest` event writes the request to `finderRequests` the same way, and `numFinderRequests` counts it.
      * The call then runs registerImageEvents() and registerGridEvents().
      */
     void registerEvents();
 
     /**
-     * @brief Adds the clipboard event and the events that store 64-bit row values of the `terminal` tree of `state`.
+     * @brief Adds the clipboard event and the events that store 64-bit row values of the `terminal` tree of `terminalModel`.
      *
-     * The `clipboard` event stores the image number in `pendingClipboard`. `handleAsyncUpdate()` then stores it in the Model lane.
-     * Each event of the list below stores its value through the `jam::Parameter<int64_t>` of its row, with `store()`. The events are
+     * The `clipboard` event stores the image number in `pendingClipboard`. `handleAsyncUpdate()` then stores it in the `clipboard` row.
+     * Each event of the list below stores its value under its key with `storeValue`. The events are
      * `previewBox`, `outputBlock`, `scrollingRegion`, `pen`, `savedPenNormal`, `savedPenAlternate`, `keyboardModesNormal`,
      * `keyboardModesAlternate`, `syncStart`, `firstLine`, `endLine`, `closedLine`, `lineIndex`, `firstImage`, `endImage` and `imageIndex`.
-     * Each id must name an int64 row of the `terminal` tree (assert).
      */
     void registerImageEvents();
 
@@ -244,14 +256,16 @@ private:
     void registerGridEvents();
 
     /**
-     * @brief Adds the text editor getter keyed by the winsize type, and the `imagePreviewComponent` getter keyed by the images type.
-     *
-     * The text editor getter flushes the Model lane, triggers the async update when synchronized output is off, gives the swap, the live slots lane and the Model, and runs setPendingInput().
-     * The `imagePreviewComponent` getter gives the swap and the Model.
+     * @brief Adds the getters that a text editor and an image preview bind to: the swap, the live slots lane, the Model tree and the Model parameters.
      */
     void registerUserInterfaceGetters();
 
-    /** @brief Adds the `write` event under the `terminalInput` key of the chain events. The event passes its bytes and its size to `addInput()`. */
+    /**
+     * @brief Adds the `write` event and the `vBlank` event under the `terminalInput` key of the chain events.
+     *
+     * The `write` event passes its bytes and its size to `addInput()`.
+     * The `vBlank` event triggers the async update when synchronized output is off, then runs setPendingInput().
+     */
     void registerChainEvents();
 
     /**
@@ -264,21 +278,36 @@ private:
      */
     void addInput (const char* bytes, int size);
 
+    /**
+     * @brief Delivers each text of a lane to a callback. A zero byte ends each text.
+     * @param lane      Lane that addToLane() writes.
+     * @param callback  Receives each text, without its zero byte.
+     */
     static void applyToLane (jam::ByteFIFO& lane, const jam::FixedSizeFunction<jam::Function::pointerCapacity * 4, void (std::string_view)>& callback);
 
+    /**
+     * @brief Writes a text and its zero byte to a lane, then raises a counter row, because the row change tells the view to read the lane.
+     *
+     * A text that does not fit the lane is dropped (assert).
+     *
+     * @param lane     Lane that receives the text.
+     * @param countId  Counter row of the terminal Model.
+     * @param data     First byte of the text.
+     * @param size     Number of bytes, without the zero byte.
+     */
     void addToLane (jam::ByteFIFO& lane, const jam::Identifier& countId, const char* data, int size);
 
     /**
      * @brief Moves the bytes of `pendingInput` that fit into the input lane, then asks the device for a process.
      *
-     * `addInput()` and the text editor getter run this call.
+     * `addInput()` and the `vBlank` event run this call.
      */
     void setPendingInput();
 
     /** @brief Returns the history capacity that the `historyCapacity` component of the model holds. */
     int getHistoryCapacity() const;
 
-    /** @brief Returns the winsize of the `terminal` tree of `state`, unpacked. */
+    /** @brief Returns the `winsize` parameter of the `terminal` tree, unpacked. */
     jam::TerminalWinsize getWinsize() const;
 
     /**
@@ -289,7 +318,7 @@ private:
      * Between the first and the second run, the decoder applies the window size to the buffer through setWinsize().
      * On the normal screen, setWinsize() scrolls the buffer up by the rows that the cursor exceeds the last row of the new winsize, and it moves the cursor up by the same count.
      * The call then sizes the buffer for the blocks of one vblank, prepares the swap with the byte count of the buffer, resets the decoder, and sets the history capacity.
-     * It then submits the TTY window size with `ttyResize.submit()`, and calls flush(), which flushes the Model lane under the message manager lock.
+     * It then submits the TTY window size with `ttyResize.submit()`.
      *
      * @param winsize          Window size of the grid.
      * @param historyCapacity  Number of history lines that the swap keeps.
@@ -299,12 +328,12 @@ private:
     /**
      * @brief Opens the TTY on the serial context of the device.
      *
-     * In a profile standalone build, the shell and its arguments come from the `profiler` table of the manifest. The folder is the folder of the manifest file. The call stores the file URL of that folder in the `cwd` row of `state`, and the program in the `shell` row. The call opens the TTY and checks the result. A failed open stores 1 in the `shellExited` property of `state`, and leaves `tty` empty.
+     * In a profile standalone build, the shell and its arguments come from the `profiler` table of the manifest. The folder is the folder of the manifest file. The call stores the file URL of that folder in the `cwd` row of `terminalModel`, and the program in the `shell` row. The call opens the TTY and checks the result. A failed open stores 1 in the `shellExited` property of `terminalModel`, and leaves `tty` empty.
      * In other builds, the call creates a new TTY and opens it. `prepare()` calls it only when `tty` is empty. It takes the program from the first token of getShell(), without its quotes. The other tokens are the arguments.
      * In other builds, the call writes the integration scripts with ShellIntegration::addShellScripts(). Each open appends ShellIntegration::getShellArguments() to the arguments, and it passes ShellIntegration::getShellEnvironment() as the environment.
-     * In other builds, the shell starts in the directory of the `cwd` row of `state` when that row holds a file URL. Otherwise it starts in ShellIntegration::getStartDirectory(). The call then stores the file URL of the start directory in the `cwd` row.
+     * In other builds, the shell starts in the directory of the `cwd` row of `terminalModel` when that row holds a file URL. Otherwise it starts in ShellIntegration::getStartDirectory(). The call then stores the file URL of the start directory in the `cwd` row.
      * In other builds, on Windows, when the program does not open, the call tries `powershell.exe` and then `cmd.exe`, without the configured arguments. The shell integration arguments still follow. The first one that opens runs. On the other platforms, no fallback runs.
-     * In other builds, the `shell` row of `state` holds the program that runs. When no program opens, the row holds the configured program.
+     * In other builds, the `shell` row of `terminalModel` holds the program that runs. When no program opens, the row holds the configured program.
      * In other builds, the `shellNotFound` row holds the configured program when a fallback runs. The row is empty otherwise.
      * In other builds, when no program opens, `shellExited` is set to 1, and `tty` is left empty.
      *
@@ -341,7 +370,7 @@ private:
      * @brief Returns the pseudo terminal of the platform, for the program that the shell starts.
      *
      * On Windows, the call gives a Cygwin TTY when getRuntime() finds the runtime next to @p program.
-     * Otherwise the call gives a Windows console TTY, whose `setInputMode` and `setOutputMode` callbacks store the console modes in `state`. On other platforms, it gives a Unix TTY.
+     * Otherwise the call gives a Windows console TTY, whose `setInputMode` and `setOutputMode` callbacks store the console modes in `terminalModel`. On other platforms, it gives a Unix TTY.
      * When EVE_USING_REPLAY is set, the platform TTY is wrapped in a TerminalMemoryTTY.
      * The readiness callback of the returned TTY clocks the device.
      *
@@ -349,9 +378,9 @@ private:
      * @param directory  Folder that receives the unpacked helper files. Only the Cygwin TTY uses it.
      * @return           The TTY, with its readiness callback set.
      */
-    std::unique_ptr<jam::TerminalTTY> createTTY (std::string_view program, const juce::File& directory);
+    std::unique_ptr<jam::TerminalTTY> createTTY (std::string_view program, const jam::File& directory);
 
-#if JUCE_WINDOWS
+#if JAM_WINDOWS
     /**
      * @brief Returns the runtime DLL that sits next to the program, or an empty File.
      *
@@ -361,10 +390,10 @@ private:
      * @param program  Shell program, as an absolute path. A relative path gives an empty File.
      * @return         Runtime file, or an empty File when no candidate is found.
      */
-    static juce::File getRuntime (std::string_view program);
+    static jam::File getRuntime (std::string_view program);
 #endif
 
-    juce::AudioProcessor&
+    jam::AudioProcessor&
         processor;///< Processor that owns this object. The object reads its wrapper type in profile builds.
     jam::AudioModel& model;///< Model that holds the parameters, including the bypass parameter and the history capacity.
     const std::atomic<float>&
@@ -379,10 +408,10 @@ private:
     size_t pendingInputOffset { 0 };    ///< Index of the first byte of `pendingInput` that waits for room in the input lane. The bytes before it already entered the lane.
     jam::ByteFIFO input;///< Input lane from the view to the TTY.
     jam::ByteFIFO commands;///< Command names from the shell to the view.
-    jam::ByteFIFO finderRequests;
+    jam::ByteFIFO finderRequests;///< Finder requests from the shell to the view.
     jam::ByteFIFO gridEvents;///< @brief Carries the grid events from handleAsyncUpdate() to setGridEvents().
     jam::ByteFIFO images;///< Lane of the image records from the decoder to the swap. The decoder writes it, and writePendingData() consumes it through the swap.
-    jam::FIFO liveSlots { jam::Swap::numLiveSlots };///< Lane of the live slots. The decoder fills a slot through the swap, and the text editor getter hands the lane to the reader, which takes a ready slot.
+    jam::FIFO liveSlots { jam::Swap::numLiveSlots };///< Lane of the live slots. The decoder fills a slot through the swap, and the `liveSlots` getter hands the lane to the reader, which takes a ready slot.
     const std::array<jam::Identifier, 2> gridEventTypes { Id::gridStart, Id::removedGridStart };    ///< The two identifiers select the list update of each index. The position of each identifier is the index that its event writes to `gridEvents`. Index 0 appends a grid start. Index 1 removes the grid start at a line.
     jam::TerminalProcessor
         terminalProcessor;///< Decoder of the TTY output into the rows of `terminalBuffer`.
@@ -391,12 +420,12 @@ private:
         terminalBuffer;///< Row grid that the terminal processor writes. `writePendingData()` moves its history rows to the swap.
     jam::Swap swap;///< Store of the history lines and the live area. The view reads it.
     jam::VirtualDevice device {
-        jam::VirtualDeviceType::virtualDeviceTypeName,
-        jam::VirtualDeviceType::virtualDeviceTypeName
+        Id::virtualDevice.toStringView(),
+        Id::virtualDevice.toStringView()
     };///< Clock of the chain. This object is its callback.
     std::unique_ptr<jam::TerminalTTY> tty;///< Pseudo terminal of the shell. It is empty until openTTY() opens a session, and it is empty again when the open fails. It is destroyed with this object, and its destructor closes the session.
     jam::SerialContext::Work ttyResize;///< Work that sets the TTY window size on the device context. prepare() opens it when the TTY opens, and it stays open until this object is destroyed. The private prepare(winsize, historyCapacity) submits it. Its callback reads the winsize row of state.
 
     //==============================================================================
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EVETerminalProcessor)
+    JAM_DECLARE_NON_COPYABLE (EVETerminalProcessor)
 };

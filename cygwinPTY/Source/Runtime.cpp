@@ -1,6 +1,6 @@
 #include "Runtime.h"
 
-Runtime::Runtime (const juce::File& file)
+Runtime::Runtime (const jam::File& file)
 {
     if (library.open (file.getFullPathName()))
     {

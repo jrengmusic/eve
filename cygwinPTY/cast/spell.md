@@ -7,7 +7,7 @@
 | @cmake        | cmake.cast                        |
 | @project-info | ../project-info.md                |
 | @modules      | ../../../jam/modules.md           |
-| @juce         | ../../../jam/cast/juce.cast       |
+| @jam          | ../../../jam/cast/jam.cast        |
 | @ProjectInfo  | ../Source/generated/ProjectInfo.h |
 | @CMakeLists   | ../CMakeLists.txt                 |
 | @semicolon    | ;                                 |
@@ -26,33 +26,39 @@
 
 ## output
 
-+----------------------------------------------+----------------------+------------------------------------+--------------+
-| list                                         | separator            | structure                          | file         |
-+==============================================+======================+====================================+==============+
-| - [list]: @project-info:cmake                | - [list]: @semicolon | @cmake:cmake                       | @CMakeLists  |
-| - [list]: @project-info:project info         |                      |                                    |              |
-| - [list]: @project-info:release:stage=       | - [list]: @semicolon | - [list]: @cmake:mac               |              |
-| - [list]: @project-info:release:stage=linker | - [list]: @semicolon | - [list]: @cmake:mac               |              |
-| - [list]: @project-info:debug:stage=         | - [list]: @semicolon | - [list]: @cmake:mac               |              |
-| - [list]: @project-info:release:stage=       | - [list]: @semicolon | - [list]: @cmake:win               |              |
-| - [list]: @project-info:release:stage=linker | - [list]: @semicolon | - [list]: @cmake:win               |              |
-| - [list]: @project-info:debug:stage=         | - [list]: @semicolon | - [list]: @cmake:win               |              |
-| - [list]: @project-info:release:stage=       | - [list]: @semicolon | - [list]: @cmake:mac               |              |
-| - [list]: @project-info:release:stage=linker | - [list]: @semicolon | - [list]: @cmake:win               |              |
-| - [list]: @project-info:debug:stage=         | - [list]: @semicolon | - [list]: @cmake:mac               |              |
-| - [list]: @project-info:user module          |                      | - [list]: @cmake:module            |              |
-| - [list]: @project-info:source glob          |                      | - [list]: @cmake:glob-pattern      |              |
-| - [list]: @project-info:macro                |                      | - [list]: @cmake:value             |              |
-| - [list]: @project-info:include              |                      | - [list]: @cmake:value             |              |
-| - [list]: @project-info:juce module          |                      | - [list]: @cmake:value             |              |
-| - [list]: @project-info:user module          |                      | - [list]: @cmake:link              |              |
-| - [list]: @project-info:pack                 |                      | - [list]: @cmake:pack-value        |              |
-|                                              |                      | - patched-juce: @juce:patched-juce |              |
-| - [list]: @modules:patch                     |                      | - [list]: @juce:patch              |              |
-+----------------------------------------------+----------------------+------------------------------------+--------------+
-| > - [list]: @project-info:project info       |                      | @code:namespace                    | @ProjectInfo |
-|                                              |                      | - macro: #pragma once              |              |
-|                                              |                      | - name: ProjectInfo                |              |
-|                                              |                      | - [description]: @headers:brief    |              |
-|                                              |                      | > - [list]: @code:constant         |              |
-+----------------------------------------------+----------------------+------------------------------------+--------------+
++----------------------------------------------+----------------------+-------------------------------------------+--------------+
+| list                                         | separator            | structure                                 | file         |
++==============================================+======================+===========================================+==============+
+| - [list]: @project-info:cmake                | - [list]: @semicolon | @cmake:cmake                              | @CMakeLists  |
+| - [list]: @project-info:project info         |                      |                                           |              |
+| - [list]: @modules:framework                 |                      |                                           |              |
+| - [list]: @project-info:release:stage=       | - [list]: @semicolon | - [list]: @cmake:mac                      |              |
+| - [list]: @project-info:release:stage=linker | - [list]: @semicolon | - [list]: @cmake:mac                      |              |
+| - [list]: @project-info:debug:stage=         | - [list]: @semicolon | - [list]: @cmake:mac                      |              |
+| - [list]: @project-info:release:stage=       | - [list]: @semicolon | - [list]: @cmake:win                      |              |
+| - [list]: @project-info:release:stage=linker | - [list]: @semicolon | - [list]: @cmake:win                      |              |
+| - [list]: @project-info:debug:stage=         | - [list]: @semicolon | - [list]: @cmake:win                      |              |
+| - [list]: @project-info:release:stage=       | - [list]: @semicolon | - [list]: @cmake:mac                      |              |
+| - [list]: @project-info:release:stage=linker | - [list]: @semicolon | - [list]: @cmake:win                      |              |
+| - [list]: @project-info:debug:stage=         | - [list]: @semicolon | - [list]: @cmake:mac                      |              |
+| - [list]: @project-info:modules              |                      | - [list]: @jam:module                     |              |
+| - [list]: @project-info:modules              |                      | - [list]: @jam:module-link                |              |
+| - [list]: @project-info:source glob          |                      | - [list]: @cmake:glob-pattern             |              |
+| - [list]: @project-info:macro                |                      | - [list]: @cmake:value                    |              |
+| - [list]: @project-info:include              |                      | - [list]: @cmake:value                    |              |
+| - [list]: @project-info:modules              |                      | - [list]: @cmake:link                     |              |
+| - [list]: @modules:source flag               |                      | - [list]: @jam:source-flag                |              |
+| - [list]: @project-info:pack                 |                      | - [list]: @cmake:pack-value               |              |
+|                                              |                      | - module-libraries: @jam:module-libraries |              |
+| - [list]: @modules:library                   |                      | - [list]: @jam:module-library             |              |
+|                                              |                      | - console-app: @jam:console-app           |              |
+|                                              |                      | - app-header: @jam:framework-header       |              |
+|                                              |                      | - target: ${PROJECT_NAME}                 |              |
+| - [list]: @project-info:modules              |                      | - [list]: @cmake:link                     |              |
++----------------------------------------------+----------------------+-------------------------------------------+--------------+
+| > - [list]: @project-info:project info       |                      | @code:namespace                           | @ProjectInfo |
+|                                              |                      | - macro: #pragma once                     |              |
+|                                              |                      | - name: ProjectInfo                       |              |
+|                                              |                      | - [description]: @headers:brief           |              |
+|                                              |                      | > - [list]: @code:constant                |              |
++----------------------------------------------+----------------------+-------------------------------------------+--------------+
