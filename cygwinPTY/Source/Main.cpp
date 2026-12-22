@@ -39,9 +39,7 @@ int main()
             const auto newBufferSize { jam::String { arguments.getView (4) }.getIntValue() };
             arguments.removeRange (0, firstShellArgument);
 
-            jam::MessageManager::resetShutdownState();
             auto* messageManager { jam::MessageManager::getInstance() };
-            messageManager->setCurrentThreadAsMessageThread();
 
             {
                 Session session { runtime, sizeHandle, packedWinsize, newBufferSize, std::move (arguments) };
@@ -53,14 +51,19 @@ int main()
             jam::MessageManager::deleteInstance();
         } };
         void* messageThread { nullptr };
-        [[maybe_unused]] const auto isCreated { runtime.pthreadCreate (&messageThread, nullptr, [] (void* loop) -> void*
+        const auto isCreated { runtime.pthreadCreate (&messageThread, nullptr, [] (void* loop) -> void*
         {
             (*static_cast<decltype (messageLoop)*> (loop)) ();
             return nullptr;
         }, &messageLoop) == 0 };
         EXPECT (isCreated);
-        runtime.pthreadJoin (messageThread, nullptr);
+
+        if (isCreated)
+        {
+            runtime.pthreadJoin (messageThread, nullptr);
+            return EXIT_SUCCESS;
+        }
     }
 
-    return runtime.isLoaded() ? EXIT_SUCCESS : EXIT_FAILURE;
+    return EXIT_FAILURE;
 }

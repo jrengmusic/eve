@@ -14,22 +14,18 @@ if [[ -n "$EVE_BASH_INJECT" ]]; then
     set +o posix
 
     # Source the real startup files
-    if [[ -z "$EVE_BASH_NORC" ]]; then
-        if [[ -n "$EVE_BASH_RCFILE" ]]; then
-            source "$EVE_BASH_RCFILE"
-            unset EVE_BASH_RCFILE
-        elif [[ -f "$HOME/.bashrc" ]]; then
-            source "$HOME/.bashrc"
-        fi
+    if [[ -f "$HOME/.bashrc" ]]; then
+        source "$HOME/.bashrc"
     fi
-    unset EVE_BASH_NORC
 
     # Unset ENV so child shells start normally
     unset ENV
 fi
 
 # The eve command lies beside this file. It also gives _eve_encode and _eve_cwd to the hooks
-_eve_directory="${BASH_SOURCE[0]%/*}"
+_eve_directory="${BASH_SOURCE[0]}"
+if command -v cygpath > /dev/null 2>&1; then _eve_directory="$(cygpath -u "$_eve_directory")"; fi
+_eve_directory="${_eve_directory%/*}"
 PATH="$_eve_directory:$PATH"
 source "$_eve_directory/eve"
 unset _eve_directory

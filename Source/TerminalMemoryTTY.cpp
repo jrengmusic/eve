@@ -9,7 +9,6 @@ TerminalMemoryTTY::TerminalMemoryTTY (std::unique_ptr<jam::TerminalTTY> platform
 TerminalMemoryTTY::~TerminalMemoryTTY()
 {
     close();
-    cancelPendingUpdate();
 }
 
 bool TerminalMemoryTTY::open (const jam::SerialContext*, double maximumPeriodMilliseconds, jam::Cell::Rectangle dims, std::string_view shell,
@@ -25,25 +24,22 @@ bool TerminalMemoryTTY::open (const jam::SerialContext*, double maximumPeriodMil
 
     tty->onBytesReady = [this] (int)
     {
-        triggerAsyncUpdate();
+        handleAsyncUpdate();
     };
 
-    const auto isOpen { tty->open (getContext(), maximumPeriodMilliseconds, dims, shell, args, workingDirectory, environment) };
-    EXPECT (isOpen);
-
-    const auto isRecorded { isOpen and recorded.wait (recordTimeoutMs) };
+    const auto isRecorded { tty->open (getContext(), maximumPeriodMilliseconds, dims, shell, args, workingDirectory, environment) and recorded.wait (recordTimeoutMs) };
     EXPECT (isRecorded);
 
+#if JAM_USING_PROFILER
     if (isRecorded)
     {
-#if JAM_USING_PROFILER
         if (auto* profiler { jam::Profiler::getInstance() }; profiler != nullptr)
         {
             profiler->drain();
             profiler->clear();
         }
-#endif
     }
+#endif
 
     return isRecorded;
 }

@@ -20,17 +20,11 @@ namespace files
 {
 /*_____________________________________________________________________________*/
 
-/**
- * @brief Product layout file names.
- *
- * Each constant is the literal file name of an embedded layout resource,
- * resolved against the binary-data / asset search path at load time.
- */
+/** @brief Product layout file names. */
 
     extern const jam::Identifier viewLayout;                ///< Virgin settings, seeded to eve/display.md.
     extern const jam::Identifier settingsLayout;            ///< Settings dialog layout.
     extern const jam::Identifier parametersLayout;          ///< Parameter descriptor tables.
-    extern const jam::Identifier profileReport;             ///< Profile report, written on quit by a profile build.
     extern const jam::Identifier markdownSettingsDirectory; ///< User settings directory, relative to home.
     extern const jam::Identifier markdownSettingsFileName;  ///< User settings file name on disk.
     extern const jam::Identifier standaloneSettingsFileName;///< Standalone plugin state file name on disk.

@@ -1001,7 +1001,7 @@ jam_link_module_libraries(jam_style                  ""                         
 jam_link_module_libraries(jam_syntax_tree            ""                                                                                 ""                                                               ""       "")
 jam_link_module_libraries(jam_terminal               ""                                                                                 ""                                                               ""       "")
 jam_link_module_libraries(jam_tui                    ""                                                                                 ""                                                               ""       "")
-jam_link_module_libraries(jam_vulkan                 "QuartzCore Metal IOSurface CoreVideo"                                             "d3d11 dxgi dcomp dwmapi"                                        "vulkan" "")
+jam_link_module_libraries(jam_vulkan                 "QuartzCore Metal IOSurface"                                                       "d3d11 dxgi dcomp"                                               "vulkan" "")
 jam_link_module_libraries(jam_web                    ""                                                                                 ""                                                               ""       ".")
 jam_link_module_libraries(jam_analytics              ""                                                                                 ""                                                               ""       "")
 jam_link_module_libraries(jam_audio_formats          "AudioToolbox, CoreFoundation"                                                     "mfplat mfreadwrite mfuuid propsys ole32"                        ""       "")
@@ -1018,6 +1018,12 @@ message(STATUS "CAST: modules added from ${CAST_MODULE_PATH}")
 # TARGET — the plugin declaration
 # ==============================================================================
 
+set(CAST_BUNDLE_ID com.jreng.EVE)
+
+if(CAST_PROFILE)
+    string(APPEND CAST_BUNDLE_ID ".scout")
+endif()
+
 add_library(${PROJECT_NAME} STATIC)
 set_target_properties(${PROJECT_NAME} PROPERTIES
     OUTPUT_NAME "EVE_SharedCode"
@@ -1025,10 +1031,16 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+    OBJC_VISIBILITY_PRESET hidden
+    OBJCXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
 )
 target_compile_definitions(${PROJECT_NAME} PUBLIC
     JAM_BUILDING_SHARED_LIB=1
-    JAM_LEAK_DETECTOR=0
+    $<$<CONFIG:Debug>:DEBUG=1>
+    $<$<CONFIG:Debug>:_DEBUG=1>
 )
 
 target_sources(${PROJECT_NAME} PRIVATE
@@ -1123,13 +1135,9 @@ endif()
 
 target_compile_definitions(${PROJECT_NAME} PUBLIC
     JAM_USING_OVERSAMPLING=0                                      # JAM oversampling feature
-    JAM_USING_MULTI_ORIENTATION=0                                 # JAM portrait/landscape orientation
-    JAM_VULKAN_RUNTIME_SHADER_COMPILER=0                          # JAM runtime SPIR-V shader compilation
     JAM_USE_CUSTOM_PLUGIN_STANDALONE_APP=1                        # Custom JAM standalone app entry point
     VMA_VULKAN_VERSION=1002000                                    # Vulkan version for Vulkan Memory Allocator
-    "$<$<CONFIG:Debug>:DEBUG=1>"                                  # Debug configuration
     "CAST_CONFIG_DIRECTORY=.config/$<IF:$<CONFIG:Debug>,dev,end>" # Config root relative to home, by build type
-    "$<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN=1>"             # Exclude rarely used Windows headers
     "$<$<PLATFORM_ID:Windows>:_CRT_SECURE_NO_WARNINGS=1>"         # C runtime deprecation warnings off
     "$<$<PLATFORM_ID:Windows>:WINVER=_WIN32_WINNT_WIN10>"         # Windows API version
     "$<$<PLATFORM_ID:Windows>:_WIN32_IE=0x0A00>"                  # Windows IE platform version
@@ -1151,7 +1159,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 # ==============================================================================
 
 target_link_libraries(${PROJECT_NAME}
-    PUBLIC
+    PRIVATE
 jam_core
 jam_events
 jam_data_structures
@@ -1185,198 +1193,208 @@ set(CAST_PLUGIN_FORMATS
 ${CAST_FORMATS}
 )
 set(CAST_PLUGIN_MODULE_INFO "${CMAKE_CURRENT_SOURCE_DIR}/moduleinfo.json")
-set(CAST_PLUGIN_AU_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/AU-Info.plist")
 
+set(CAST_FORMAT_DEF_Standalone "JAM_PLUGIN_BUILD_STANDALONE=1")
 set(CAST_FORMAT_DEF_VST3 "JAM_PLUGIN_BUILD_VST3=1")
 set(CAST_FORMAT_DEF_VST "JAM_PLUGIN_BUILD_VST=1")
 set(CAST_FORMAT_DEF_AU "JAM_PLUGIN_BUILD_AU=1")
 set(CAST_FORMAT_DEF_CLAP "JAM_PLUGIN_BUILD_CLAP=1")
 set(CAST_FORMAT_DEF_AAX "JAM_PLUGIN_BUILD_AAX=1")
 
-set(CAST_FORMAT_MAC_EXT_VST3 "vst3")
-set(CAST_FORMAT_MAC_EXT_VST "vst")
-set(CAST_FORMAT_MAC_EXT_AU "component")
-set(CAST_FORMAT_MAC_EXT_CLAP "clap")
-set(CAST_FORMAT_MAC_EXT_AAX "aaxplugin")
+set(CAST_FORMAT_BUNDLE_EXTENSION_VST3 "vst3")
+set(CAST_FORMAT_BUNDLE_EXTENSION_VST "vst")
+set(CAST_FORMAT_BUNDLE_EXTENSION_AU "component")
+set(CAST_FORMAT_BUNDLE_EXTENSION_CLAP "clap")
+set(CAST_FORMAT_BUNDLE_EXTENSION_AAX "aaxplugin")
+
+set(CAST_FORMAT_PLIST_Standalone "${CMAKE_CURRENT_SOURCE_DIR}/Standalone-Info.plist")
+set(CAST_FORMAT_PLIST_VST3 "${CMAKE_CURRENT_SOURCE_DIR}/Plugin-Info.plist")
+set(CAST_FORMAT_PLIST_VST "${CMAKE_CURRENT_SOURCE_DIR}/Plugin-Info.plist")
+set(CAST_FORMAT_PLIST_AU "${CMAKE_CURRENT_SOURCE_DIR}/AU-Info.plist")
+set(CAST_FORMAT_PLIST_CLAP "${CMAKE_CURRENT_SOURCE_DIR}/Plugin-Info.plist")
+set(CAST_FORMAT_PLIST_AAX "${CMAKE_CURRENT_SOURCE_DIR}/Plugin-Info.plist")
 
 set(CAST_FORMAT_WIN_SUFFIX_VST3 ".vst3")
 set(CAST_FORMAT_WIN_SUFFIX_VST ".dll")
 set(CAST_FORMAT_WIN_SUFFIX_CLAP ".clap")
 set(CAST_FORMAT_WIN_SUFFIX_AAX ".aaxplugin")
 
-set(CAST_FORMAT_WIN_SUBDIR_VST3 "vst3/Contents/x86_64-win")
-set(CAST_FORMAT_WIN_SUBDIR_AAX "aaxplugin/Contents/x64")
+set(CAST_FORMAT_WIN_BUNDLES VST3 AAX)
+set(CAST_FORMAT_WIN_ARCHITECTURE_VST3_x64 "x86_64-win")
+set(CAST_FORMAT_WIN_ARCHITECTURE_VST3_ARM64 "arm64-win")
+set(CAST_FORMAT_WIN_ARCHITECTURE_VST3_ARM64EC "arm64ec-win")
+set(CAST_FORMAT_WIN_ARCHITECTURE_AAX_x64 "x64")
+
+get_target_property(CAST_PLUGIN_CLIENT_SOURCES jam_plugin_client INTERFACE_SOURCES)
 
 foreach(CAST_FORMAT IN LISTS CAST_PLUGIN_FORMATS)
     if(CAST_FORMAT STREQUAL "AU" AND NOT APPLE)
         continue()
     endif()
 
-    if(CAST_FORMAT STREQUAL "AAX")
-        if(NOT DEFINED JAM_AAX_SDK_PATH)
-            set(JAM_AAX_SDK_PATH "${CAST_MODULE_PATH}/sdk/AAX")
-        endif()
-        if(NOT EXISTS "${JAM_AAX_SDK_PATH}/Interfaces/AAX.h")
-            continue()
-        endif()
+    if(CAST_FORMAT STREQUAL "AAX" AND NOT EXISTS "${CAST_MODULE_PATH}/sdk/AAX/Interfaces/AAX.h")
+        message(FATAL_ERROR "CAST: AAX SDK not found at ${CAST_MODULE_PATH}/sdk/AAX")
     endif()
 
     set(CAST_PLUGIN_TARGET "${PROJECT_NAME}_${CAST_FORMAT}")
 
     if(CAST_FORMAT STREQUAL "Standalone")
         add_executable(${CAST_PLUGIN_TARGET} WIN32 MACOSX_BUNDLE)
-        set_target_properties(${CAST_PLUGIN_TARGET} PROPERTIES
-            OUTPUT_NAME "${CAST_PLUGIN_PRODUCT_NAME}"
-            CXX_STANDARD 17
-            CXX_STANDARD_REQUIRED ON
-            CXX_EXTENSIONS OFF
-        )
-        target_compile_definitions(${CAST_PLUGIN_TARGET} PRIVATE
-            JAM_PLUGIN_BUILD_STANDALONE=1
-        )
+        set(CAST_PLUGIN_PACKAGE_TYPE "APPL")
     else()
         add_library(${CAST_PLUGIN_TARGET} MODULE)
         set_target_properties(${CAST_PLUGIN_TARGET} PROPERTIES
-            OUTPUT_NAME "${CAST_PLUGIN_PRODUCT_NAME}"
             PREFIX ""
-            CXX_STANDARD 17
-            CXX_STANDARD_REQUIRED ON
-            CXX_EXTENSIONS OFF
+            BUNDLE_EXTENSION "${CAST_FORMAT_BUNDLE_EXTENSION_${CAST_FORMAT}}"
         )
-        target_compile_definitions(${CAST_PLUGIN_TARGET} PRIVATE
-            ${CAST_FORMAT_DEF_${CAST_FORMAT}}
-        )
+        set(CAST_PLUGIN_PACKAGE_TYPE "BNDL")
 
-        if(APPLE)
-            set_target_properties(${CAST_PLUGIN_TARGET} PROPERTIES
-                BUNDLE TRUE
-                BUNDLE_EXTENSION "${CAST_FORMAT_MAC_EXT_${CAST_FORMAT}}"
-            )
-        elseif(WIN32)
+        if(WIN32)
             set_target_properties(${CAST_PLUGIN_TARGET} PROPERTIES
                 SUFFIX "${CAST_FORMAT_WIN_SUFFIX_${CAST_FORMAT}}"
             )
-            if(NOT "${CAST_FORMAT_WIN_SUBDIR_${CAST_FORMAT}}" STREQUAL "")
-                set_target_properties(${CAST_PLUGIN_TARGET} PROPERTIES
-                    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${CAST_PLUGIN_PRODUCT_NAME}.${CAST_FORMAT_WIN_SUBDIR_${CAST_FORMAT}}"
-                    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${CAST_PLUGIN_PRODUCT_NAME}.${CAST_FORMAT_WIN_SUBDIR_${CAST_FORMAT}}"
-                )
-            endif()
+        endif()
+    endif()
+
+    set_target_properties(${CAST_PLUGIN_TARGET} PROPERTIES
+        OUTPUT_NAME "${CAST_PLUGIN_PRODUCT_NAME}"
+        PDB_NAME "${CAST_PLUGIN_TARGET}"
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
+        CXX_EXTENSIONS OFF
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        OBJC_VISIBILITY_PRESET hidden
+        OBJCXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+    )
+
+    if(WIN32 AND CAST_FORMAT IN_LIST CAST_FORMAT_WIN_BUNDLES)
+        set(CAST_PLUGIN_ARCHITECTURE "${CAST_FORMAT_WIN_ARCHITECTURE_${CAST_FORMAT}_${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}}")
+
+        if("${CAST_PLUGIN_ARCHITECTURE}" STREQUAL "")
+            message(FATAL_ERROR "CAST: ${CAST_FORMAT} has no bundle folder for ${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
         endif()
 
-        if(CAST_FORMAT STREQUAL "VST3" AND EXISTS "${CAST_PLUGIN_MODULE_INFO}")
-            if(APPLE)
-                add_custom_command(TARGET ${CAST_PLUGIN_TARGET} POST_BUILD
-                    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:${CAST_PLUGIN_TARGET}>/Resources"
-                    COMMAND "${CMAKE_COMMAND}" -E copy "${CAST_PLUGIN_MODULE_INFO}" "$<TARGET_BUNDLE_CONTENT_DIR:${CAST_PLUGIN_TARGET}>/Resources/moduleinfo.json"
-                    VERBATIM
-                )
-            elseif(WIN32)
-                add_custom_command(TARGET ${CAST_PLUGIN_TARGET} POST_BUILD
-                    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/${CAST_PLUGIN_PRODUCT_NAME}.vst3/Contents/Resources"
-                    COMMAND "${CMAKE_COMMAND}" -E copy "${CAST_PLUGIN_MODULE_INFO}" "${CMAKE_BINARY_DIR}/${CAST_PLUGIN_PRODUCT_NAME}.vst3/Contents/Resources/moduleinfo.json"
-                    VERBATIM
-                )
-            endif()
-        endif()
+        set(CAST_PLUGIN_BUNDLE_DIR "${CMAKE_BINARY_DIR}/${CAST_PLUGIN_PRODUCT_NAME}.${CAST_FORMAT_BUNDLE_EXTENSION_${CAST_FORMAT}}")
+        set_target_properties(${CAST_PLUGIN_TARGET} PROPERTIES
+            LIBRARY_OUTPUT_DIRECTORY "${CAST_PLUGIN_BUNDLE_DIR}/Contents/${CAST_PLUGIN_ARCHITECTURE}"
+            RUNTIME_OUTPUT_DIRECTORY "${CAST_PLUGIN_BUNDLE_DIR}/Contents/${CAST_PLUGIN_ARCHITECTURE}"
+        )
+    endif()
 
-        if(CAST_FORMAT STREQUAL "AU" AND EXISTS "${CAST_PLUGIN_AU_PLIST}")
-            set_target_properties(${CAST_PLUGIN_TARGET} PROPERTIES
-                MACOSX_BUNDLE_INFO_PLIST "${CAST_PLUGIN_AU_PLIST}"
+    if(NOT CAST_EXECUTABLE)
+        find_program(CAST_EXECUTABLE cast REQUIRED)
+    endif()
+    set(CAST_BUNDLE_TARGET "${CAST_PLUGIN_TARGET}")
+    set(CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET} "${CMAKE_CURRENT_BINARY_DIR}/jam_bundle_${CAST_PLUGIN_TARGET}")
+    file(MAKE_DIRECTORY "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}")
+    set(CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET}
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/icons/end-icon.png
+    )
+
+    if(APPLE)
+        set_target_properties(${CAST_PLUGIN_TARGET} PROPERTIES
+            BUNDLE TRUE
+            MACOSX_BUNDLE_INFO_PLIST "${CAST_FORMAT_PLIST_${CAST_FORMAT}}"
+        )
+
+        if(CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET})
+            set(CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET} "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}/EVE.icns")
+            add_custom_command(
+                OUTPUT "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}"
+                COMMAND "${CAST_EXECUTABLE}" --icon "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}" ${CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET}}
+                DEPENDS ${CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET}}
+                COMMENT "CAST: icon (${CAST_PLUGIN_TARGET})"
+                VERBATIM
             )
+            set_source_files_properties("${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}" PROPERTIES
+                MACOSX_PACKAGE_LOCATION Resources
+                GENERATED TRUE
+            )
+            target_sources(${CAST_PLUGIN_TARGET} PRIVATE "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}")
         endif()
 
-        if(CAST_FORMAT STREQUAL "AAX" AND WIN32)
-            set(CAST_AAX_BUNDLE_DIR "${CMAKE_BINARY_DIR}/${CAST_PLUGIN_PRODUCT_NAME}.aaxplugin")
-            file(CONFIGURE
-                OUTPUT "${CAST_AAX_BUNDLE_DIR}/desktop.ini"
-                CONTENT "[.ShellClassInfo]\nIconResource=PlugIn.ico,0\n"
-                @ONLY
+        set(CAST_BUNDLE_PKGINFO_${CAST_PLUGIN_TARGET} "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}/PkgInfo")
+        file(CONFIGURE
+            OUTPUT "${CAST_BUNDLE_PKGINFO_${CAST_PLUGIN_TARGET}}"
+            CONTENT "${CAST_PLUGIN_PACKAGE_TYPE}????"
+            @ONLY
+        )
+        target_sources(${CAST_PLUGIN_TARGET} PRIVATE "${CAST_BUNDLE_PKGINFO_${CAST_PLUGIN_TARGET}}")
+        set_source_files_properties("${CAST_BUNDLE_PKGINFO_${CAST_PLUGIN_TARGET}}" PROPERTIES HEADER_FILE_ONLY TRUE)
+        add_custom_command(TARGET ${CAST_PLUGIN_TARGET} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy "${CAST_BUNDLE_PKGINFO_${CAST_PLUGIN_TARGET}}" "$<TARGET_BUNDLE_CONTENT_DIR:${CAST_BUNDLE_TARGET}>/PkgInfo"
+            VERBATIM
+        )
+    elseif(WIN32)
+        if(CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET})
+            set(CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET} "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}/EVE.ico")
+            add_custom_command(
+                OUTPUT "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}"
+                COMMAND "${CAST_EXECUTABLE}" --icon "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}" ${CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET}}
+                DEPENDS ${CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET}}
+                COMMENT "CAST: icon (${CAST_PLUGIN_TARGET})"
+                VERBATIM
             )
-            if(DEFINED CAST_PLUGIN_WIN_ICON AND EXISTS "${CAST_PLUGIN_WIN_ICON}")
-                add_custom_command(TARGET ${CAST_PLUGIN_TARGET} POST_BUILD
-                    COMMAND "${CMAKE_COMMAND}" -E copy "${CAST_PLUGIN_WIN_ICON}" "${CAST_AAX_BUNDLE_DIR}/PlugIn.ico"
-                    VERBATIM
-                )
+            set_source_files_properties("${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}" PROPERTIES
+                HEADER_FILE_ONLY TRUE
+                GENERATED TRUE
+            )
+            target_sources(${CAST_PLUGIN_TARGET} PRIVATE "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}")
+        endif()
+
+        if(NOT "${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc" STREQUAL "")
+            target_sources(${CAST_PLUGIN_TARGET} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc")
+            target_include_directories(${CAST_PLUGIN_TARGET} PRIVATE "${CAST_BUNDLE_DIR_${CAST_PLUGIN_TARGET}}")
+            if(CAST_BUNDLE_ICONS_${CAST_PLUGIN_TARGET})
+                set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc" PROPERTIES OBJECT_DEPENDS "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}")
             endif()
         endif()
     endif()
 
-    target_link_libraries(${CAST_PLUGIN_TARGET} PRIVATE ${PROJECT_NAME} jam_plugin_client)
-    target_compile_definitions(${CAST_PLUGIN_TARGET} PRIVATE $<$<CONFIG:Debug>:DEBUG=1> $<$<CONFIG:Debug>:_DEBUG=1>)
+    if(WIN32 AND CAST_FORMAT IN_LIST CAST_FORMAT_WIN_BUNDLES AND CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET})
+        file(CONFIGURE
+            OUTPUT "${CAST_PLUGIN_BUNDLE_DIR}/desktop.ini"
+            CONTENT "[.ShellClassInfo]\nIconResource=Plugin.ico,0\nIconFile=Plugin.ico\nIconIndex=0\n"
+            @ONLY
+        )
+        add_custom_command(TARGET ${CAST_PLUGIN_TARGET} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy "${CAST_BUNDLE_ICON_${CAST_PLUGIN_TARGET}}" "${CAST_PLUGIN_BUNDLE_DIR}/Plugin.ico"
+            COMMAND attrib +s "${CAST_PLUGIN_BUNDLE_DIR}/desktop.ini"
+            COMMAND attrib +s "${CAST_PLUGIN_BUNDLE_DIR}"
+            VERBATIM
+        )
+    endif()
+
+    if(CAST_FORMAT STREQUAL "VST3" AND EXISTS "${CAST_PLUGIN_MODULE_INFO}")
+        if(APPLE)
+            add_custom_command(TARGET ${CAST_PLUGIN_TARGET} POST_BUILD
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:${CAST_PLUGIN_TARGET}>/Resources"
+                COMMAND "${CMAKE_COMMAND}" -E copy "${CAST_PLUGIN_MODULE_INFO}" "$<TARGET_BUNDLE_CONTENT_DIR:${CAST_PLUGIN_TARGET}>/Resources/moduleinfo.json"
+                VERBATIM
+            )
+        elseif(WIN32)
+            add_custom_command(TARGET ${CAST_PLUGIN_TARGET} POST_BUILD
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${CAST_PLUGIN_BUNDLE_DIR}/Contents/Resources"
+                COMMAND "${CMAKE_COMMAND}" -E copy "${CAST_PLUGIN_MODULE_INFO}" "${CAST_PLUGIN_BUNDLE_DIR}/Contents/Resources/moduleinfo.json"
+                VERBATIM
+            )
+        endif()
+    endif()
+
+    target_sources(${CAST_PLUGIN_TARGET} PRIVATE ${CAST_PLUGIN_CLIENT_SOURCES})
+    target_include_directories(${CAST_PLUGIN_TARGET} PRIVATE
+        $<TARGET_PROPERTY:${PROJECT_NAME},INCLUDE_DIRECTORIES>
+    )
+    target_compile_definitions(${CAST_PLUGIN_TARGET} PRIVATE
+        ${CAST_FORMAT_DEF_${CAST_FORMAT}}
+        $<TARGET_PROPERTY:${PROJECT_NAME},COMPILE_DEFINITIONS>
+    )
+    target_link_libraries(${CAST_PLUGIN_TARGET} PRIVATE ${PROJECT_NAME})
 endforeach()
 
 if(TARGET ${PROJECT_NAME}_Standalone)
-    if(NOT CAST_EXECUTABLE)
-    find_program(CAST_EXECUTABLE cast REQUIRED)
-endif()
-set(CAST_BUNDLE_TARGET "${PROJECT_NAME}_Standalone")
-set(CAST_BUNDLE_DIR_${PROJECT_NAME}_Standalone "${CMAKE_CURRENT_BINARY_DIR}/jam_bundle_${PROJECT_NAME}_Standalone")
-file(MAKE_DIRECTORY "${CAST_BUNDLE_DIR_${PROJECT_NAME}_Standalone}")
-set(CAST_BUNDLE_ICONS_${PROJECT_NAME}_Standalone
-${CMAKE_CURRENT_SOURCE_DIR}/Source/icons/end-icon.png
-)
-
-if(APPLE)
-    set_target_properties(${PROJECT_NAME}_Standalone PROPERTIES
-        BUNDLE TRUE
-        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Standalone-Info.plist"
-    )
-
-    if(CAST_BUNDLE_ICONS_${PROJECT_NAME}_Standalone)
-        set(CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone "${CAST_BUNDLE_DIR_${PROJECT_NAME}_Standalone}/EVE.icns")
-        add_custom_command(
-            OUTPUT "${CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone}"
-            COMMAND "${CAST_EXECUTABLE}" --icon "${CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone}" ${CAST_BUNDLE_ICONS_${PROJECT_NAME}_Standalone}
-            DEPENDS ${CAST_BUNDLE_ICONS_${PROJECT_NAME}_Standalone}
-            COMMENT "CAST: icon (${PROJECT_NAME}_Standalone)"
-            VERBATIM
-        )
-        set_source_files_properties("${CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone}" PROPERTIES
-            MACOSX_PACKAGE_LOCATION Resources
-            GENERATED TRUE
-        )
-        target_sources(${PROJECT_NAME}_Standalone PRIVATE "${CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone}")
-    endif()
-
-    set(CAST_BUNDLE_PKGINFO_${PROJECT_NAME}_Standalone "${CAST_BUNDLE_DIR_${PROJECT_NAME}_Standalone}/PkgInfo")
-    file(CONFIGURE
-        OUTPUT "${CAST_BUNDLE_PKGINFO_${PROJECT_NAME}_Standalone}"
-        CONTENT "APPL????"
-        @ONLY
-    )
-    target_sources(${PROJECT_NAME}_Standalone PRIVATE "${CAST_BUNDLE_PKGINFO_${PROJECT_NAME}_Standalone}")
-    set_source_files_properties("${CAST_BUNDLE_PKGINFO_${PROJECT_NAME}_Standalone}" PROPERTIES HEADER_FILE_ONLY TRUE)
-    add_custom_command(TARGET ${PROJECT_NAME}_Standalone POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" -E copy "${CAST_BUNDLE_PKGINFO_${PROJECT_NAME}_Standalone}" "$<TARGET_BUNDLE_CONTENT_DIR:${CAST_BUNDLE_TARGET}>/PkgInfo"
-        VERBATIM
-    )
-elseif(WIN32)
-    if(CAST_BUNDLE_ICONS_${PROJECT_NAME}_Standalone)
-        set(CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone "${CAST_BUNDLE_DIR_${PROJECT_NAME}_Standalone}/EVE.ico")
-        add_custom_command(
-            OUTPUT "${CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone}"
-            COMMAND "${CAST_EXECUTABLE}" --icon "${CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone}" ${CAST_BUNDLE_ICONS_${PROJECT_NAME}_Standalone}
-            DEPENDS ${CAST_BUNDLE_ICONS_${PROJECT_NAME}_Standalone}
-            COMMENT "CAST: icon (${PROJECT_NAME}_Standalone)"
-            VERBATIM
-        )
-        set_source_files_properties("${CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone}" PROPERTIES
-            HEADER_FILE_ONLY TRUE
-            GENERATED TRUE
-        )
-        target_sources(${PROJECT_NAME}_Standalone PRIVATE "${CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone}")
-    endif()
-
-    if(NOT "${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc" STREQUAL "")
-        target_sources(${PROJECT_NAME}_Standalone PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc")
-        target_include_directories(${PROJECT_NAME}_Standalone PRIVATE "${CAST_BUNDLE_DIR_${PROJECT_NAME}_Standalone}")
-        if(CAST_BUNDLE_ICONS_${PROJECT_NAME}_Standalone)
-            set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/EVE.rc" PROPERTIES OBJECT_DEPENDS "${CAST_BUNDLE_ICON_${PROJECT_NAME}_Standalone}")
-        endif()
-    endif()
-endif()
-
     target_sources(${PROJECT_NAME}_Standalone PRIVATE
     Source/EVEStandaloneApp.h   # Standalone app class declaration, jam::ApplicationBase
     Source/EVEStandaloneApp.cpp # Standalone app: plugin state file in the user settings directory
@@ -1537,27 +1555,9 @@ set(CAST_SHADER_SPV_FILES ${CAST_SHADER_SPV_OUTPUTS})
 # RESOURCES — embedded binary data: shaders, fonts, layout
 # ==============================================================================
 
-if(CAST_SHADER_SPV_FILES)
-    if(NOT CAST_EXECUTABLE)
-    find_program(CAST_EXECUTABLE cast REQUIRED)
-endif()
-set(CAST_BINARY_DATA_DIR_jam_vulkan_ShaderData "${CMAKE_CURRENT_BINARY_DIR}/jam_binarydata_jam_vulkan_ShaderData")
-add_custom_command(
-    OUTPUT "${CAST_BINARY_DATA_DIR_jam_vulkan_ShaderData}/jam_VulkanShaderData.h" "${CAST_BINARY_DATA_DIR_jam_vulkan_ShaderData}/BinaryData.cpp"
-    COMMAND "${CAST_EXECUTABLE}" --binary "${CAST_BINARY_DATA_DIR_jam_vulkan_ShaderData}" --namespace=jam --header=jam_VulkanShaderData.h ${CAST_SHADER_SPV_FILES}
-    DEPENDS ${CAST_SHADER_SPV_FILES}
-    COMMENT "CAST: binary data (jam_vulkan_ShaderData)"
-    VERBATIM
-)
-add_library(jam_vulkan_ShaderData STATIC "${CAST_BINARY_DATA_DIR_jam_vulkan_ShaderData}/BinaryData.cpp" "${CAST_BINARY_DATA_DIR_jam_vulkan_ShaderData}/jam_VulkanShaderData.h")
-target_include_directories(jam_vulkan_ShaderData PUBLIC "${CAST_BINARY_DATA_DIR_jam_vulkan_ShaderData}")
-    target_link_libraries(${PROJECT_NAME} PUBLIC jam_vulkan_ShaderData)
-endif()
-
 file(GLOB CAST_LAYOUT_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.md"         # Component and parameter markdown tables
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.css"        # View stylesheets
-    "${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.xml"        # Default settings XML
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.html"       # Settings HTML layout
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.svg"        # View layout graphics SVG
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/buttons/*.svg"       # Product SVG button states — normal, over, down
@@ -1848,13 +1848,114 @@ if(CAST_PACK_format STREQUAL "zip")
     endforeach()
 
     add_custom_command(TARGET post-build POST_BUILD
-        COMMAND cast --pack "${CAST_PACK_ARCHIVE}" "${CAST_PACK_ITEMS}"
+        COMMAND "${CAST_EXECUTABLE}" --pack "${CAST_PACK_ARCHIVE}" "${CAST_PACK_ITEMS}"
         COMMENT "CAST: pack ${CAST_PACK_ARCHIVE}"
         VERBATIM
         COMMAND_EXPAND_LISTS
         USES_TERMINAL
     )
 endif()
+
+# ==============================================================================
+# DOCUMENTATION — doxygen XML of the project and of the module root
+# ==============================================================================
+
+find_package(Doxygen REQUIRED)
+
+block()
+    set(DOXYGEN_EXTRACT_ALL YES)
+    set(DOXYGEN_EXTRACT_PRIVATE YES)
+    set(DOXYGEN_EXTRACT_STATIC YES)
+    set(DOXYGEN_JAVADOC_AUTOBRIEF YES)
+    set(DOXYGEN_BUILTIN_STL_SUPPORT YES)
+    set(DOXYGEN_GROUP_NESTED_COMPOUNDS YES)
+    set(DOXYGEN_REFERENCED_BY_RELATION YES)
+    set(DOXYGEN_REFERENCES_RELATION YES)
+    set(DOXYGEN_EXCLUDE_SYMLINKS YES)
+    set(DOXYGEN_GENERATE_HTML NO)
+    set(DOXYGEN_GENERATE_XML YES)
+    set(DOXYGEN_MACRO_EXPANSION YES)
+    set(DOXYGEN_HAVE_DOT NO)
+    set(DOXYGEN_QUIET YES)
+    set(DOXYGEN_PREDEFINED
+        DOXYGEN=1
+        JAM_MAC=1
+        JAM_WINDOWS=1
+        JAM_LINUX=1
+        JAM_API=
+        JAM_CALLTYPE=
+        JAM_CDECL=
+        JAM_FORCE_INLINE=inline
+        JAM_NO_INLINE=
+        JAM_ANALYZER_NORETURN=
+        "JAM_DECLARE_NON_COPYABLE(className)="
+        "JAM_DECLARE_NON_MOVABLE(className)="
+        JAM_VULKAN_RUNTIME_SHADER_COMPILER=1
+    )
+
+    block()
+        set(DOXYGEN_PROJECT_NAME "JAM")
+        set(DOXYGEN_PROJECT_BRIEF "JRENG Architectural Modules")
+        set(DOXYGEN_OUTPUT_DIRECTORY "${CAST_MODULE_PATH}/docs")
+        set(DOXYGEN_STRIP_FROM_PATH "${CAST_MODULE_PATH}")
+        set(DOXYGEN_FILE_PATTERNS *.h *.mm)
+        set(DOXYGEN_EXCLUDE_PATTERNS
+            */Builds/*
+            */.git/*
+            */docs/*
+            */.DS_Store
+            */generated/*
+            */sdk/*
+            */freetype/*
+            */harfbuzz/*
+            */sheenbidi/*
+            */zlib/*
+            */pnglib/*
+            */spv/*
+            */clap/*
+            */flac/*
+            */oggvorbis/*
+            */box2d/*
+            */quickjs/*
+        )
+        set(DOXYGEN_EXCLUDE_SYMBOLS detail)
+        set(DOXYGEN_EXTRACT_LOCAL_CLASSES NO)
+        set(DOXYGEN_HIDE_FRIEND_COMPOUNDS YES)
+        set(DOXYGEN_HIDE_IN_BODY_DOCS YES)
+        set(DOXYGEN_CASE_SENSE_NAMES YES)
+        set(DOXYGEN_SHOW_HEADERFILE NO)
+        set(DOXYGEN_SHOW_INCLUDE_FILES NO)
+        set(DOXYGEN_SORT_MEMBER_DOCS NO)
+        set(DOXYGEN_SORT_GROUP_NAMES YES)
+        set(DOXYGEN_GENERATE_TODOLIST NO)
+        set(DOXYGEN_GENERATE_TESTLIST NO)
+        set(DOXYGEN_GENERATE_BUGLIST NO)
+        set(DOXYGEN_MAX_INITIALIZER_LINES 32)
+        set(DOXYGEN_SHOW_NAMESPACES NO)
+        set(DOXYGEN_IMPLICIT_DIR_DOCS NO)
+        set(DOXYGEN_VERBATIM_HEADERS NO)
+        set(DOXYGEN_XML_PROGRAMLISTING NO)
+        set(DOXYGEN_GENERATE_TAGFILE "${CAST_MODULE_PATH}/docs/tagfile.xml")
+        doxygen_add_docs(jam-doxygen "${CAST_MODULE_PATH}" COMMENT "CAST: jam doxygen")
+    endblock()
+
+    block()
+        set(DOXYGEN_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/docs")
+        set(DOXYGEN_STRIP_FROM_PATH "${PROJECT_SOURCE_DIR}/Source")
+        set(DOXYGEN_FILE_PATTERNS *.h *.cpp *.mm)
+        set(DOXYGEN_EXCLUDE_PATTERNS
+            */Builds/*
+            */.git/*
+            */docs/*
+            */.DS_Store
+        )
+        set(DOXYGEN_GENERATE_TAGFILE "${PROJECT_SOURCE_DIR}/docs/tagfile.xml")
+        set(DOXYGEN_TAGFILES "${CAST_MODULE_PATH}/docs/tagfile.xml")
+        doxygen_add_docs(doxygen "${PROJECT_SOURCE_DIR}/Source" COMMENT "CAST: doxygen")
+    endblock()
+endblock()
+
+add_dependencies(doxygen jam-doxygen)
 
 # ==============================================================================
 # REPORT

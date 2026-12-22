@@ -100,6 +100,14 @@ private:
      */
     static bool isShellIntegrated();
 
+    /**
+     * @brief Gives the name that selects the entry of a shell in the tables of this class.
+     *
+     * @param shell  Path or name of the shell.
+     * @return       File name of the shell without its extension, so that `pwsh.exe` and `/usr/bin/pwsh` give `pwsh`.
+     */
+    static jam::String getShellKey (std::string_view shell);
+
 #if JAM_WINDOWS
     /**
      * @brief Unpacks one archive resource into a folder, or reuses the helper that the folder holds.

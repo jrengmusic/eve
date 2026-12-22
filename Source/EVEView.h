@@ -206,17 +206,6 @@ private:
     void setZoom (float newZoom);
 
     /**
-     * @brief Returns the default keys of the text editor for the view commands.
-     *
-     * The keys start from `jam::TextEditor::getDefaultKeys()`, append EVE's `open`, `listDown`, `listUp`,
-     * and open-mode `defaultMode` bindings, and then pass the sheet to the processor through
-     * `applyRule (Id::keys, ...)` with an empty callback.
-     *
-     * @return The default key sheet of the text editor.
-     */
-    jam::Properties getViewDefaultKeys() const;
-
-    /**
      * @brief Adds the id of every command of the `map::CommandId` map.
      * @return The ids of the commands.
      */
@@ -325,18 +314,21 @@ private:
     /**
      * @brief Shows the finder in a popup menu at the prompt row, sized to the space above or below the caret.
      *
-     * The end of the menu runs invokeSink(). A finder that still runs at that time gets the interrupt status.
+     * A click outside the menu ends the menu, not the finder. The end of the menu therefore calls dismissFinder(), unless
+     * the finder no longer exists, because then its request has already ended.
      *
-     * @param finder     Finder that the menu holds.
-     * @param directory  Directory that sets the number of rows.
+     * @param finder  Finder that the menu holds. It also sets the height of the menu.
      */
-    void showMenu (jam::Component& finder, const jam::File& directory);
+    void showMenu (jam::FinderComponent& finder);
 
     /** @brief Shows each finder that is not on the screen, once the index holds its directory. The index walk is asynchronous. */
     void setFinderMenu();
 
     /**
      * @brief Writes a finder request to the `finder` tree of the terminal Model, then sets the `finderDirectory` row of the terminal tree.
+     *
+     * The view shows one finder or one markdown panel at a time. The call therefore ends an open finder first, so that its
+     * client gets a reply, and closes the markdown panel.
      *
      * Each key of the `FinderRequest` table takes its value from @p arguments, or is removed when @p arguments has no value for it.
      * `Id::sink` takes @p sink. The directory is the value of the `dir` key, or the cwd of the terminal.
@@ -347,27 +339,26 @@ private:
     void setFinderRequest (std::string_view arguments, std::string_view sink);
 
     /**
-     * @brief Ends a finder request.
+     * @brief Ends the open finder request, whatever closed the finder.
+     *
+     * A client that asked for a finder waits for the reply. The call sends one reply for each request: the `finderDirectory`
+     * row is not empty only while a request is open, and invokeSink() clears it. A finder that still runs gets the interrupt
+     * status first. Without an open request, the call does nothing.
+     */
+    void dismissFinder();
+
+    /**
+     * @brief Gives the result of a finder request to the part that asked for it, and closes the request.
      *
      * An accepted query is appended to the history file of the `history` key, when the key is set.
+     * The index can have another root than the requested directory, because the user can browse to a parent folder. The call then
+     * writes the selected paths again, relative to the requested directory, because that is the directory that the client knows.
      * A request with no sink gets its reply on the pty through setFinderReport(). A request with a sink runs that sink when the status is OK.
      * Then clears the `finderDirectory` row of the terminal tree. Asserts that a sink that is not empty is in `sinks`.
      *
      * @param finder  The `finder` tree of the terminal Model.
      */
-    void invokeSink (const jam::Properties& finder);
-
-    /**
-     * @brief Returns the height of the finder popup, so that a small folder gives a small popup.
-     *
-     * The `finderRows` display style caps the rows. Without a cap, a folder that the index does not hold gives @p availableHeight.
-     *
-     * @param directory        Directory whose children give the rows.
-     * @param style            Style that gives the cell height and the pane border.
-     * @param availableHeight  Largest height.
-     * @return Height in pixels.
-     */
-    int getFinderHeight (const jam::File& directory, const jam::StyleSheet& style, int availableHeight) const;
+    void invokeSink (jam::Properties finder);
 
     /**
      * @brief Runs the callback on each text editor of the view.

@@ -85,13 +85,17 @@ private:
      * @brief Applies each complete packed size in the size ring to the window size of the master.
      *
      * The call sets each size on the master via `ioctl`.
-     * When the call consumes at least one record and `shell > 0`, it sends `SIGWINCH` (`windowChangeSignal`) to `shell`.
+     * When the call consumes at least one record, it sends `SIGWINCH` (`windowChangeSignal`) to `shell`.
      * A partial record stays in the ring for the next call.
      */
     void setWinsize();
 
     /** @brief Number of the POSIX hangup signal. It ends the shell when the host closes the standard streams or the relays do not open. */
     static constexpr int hangupSignal { 1 };
+    /** @brief Number of the POSIX `EAGAIN` error in the cygwin runtime. A non-blocking read gives it when no data waits. */
+    static constexpr int wouldBlock { 11 };
+    /** @brief Number of the POSIX `EINTR` error in the cygwin runtime. A call gives it when a signal interrupts the call. */
+    static constexpr int interruptedCall { 4 };
 
     /**
      * @brief Runs when the shell exits. Moves the helper into the process group of the shell, then creates a new session.

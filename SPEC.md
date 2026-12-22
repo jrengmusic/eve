@@ -6,7 +6,7 @@
 
 **Purpose:** A terminal application whose content is never destroyed — not by
 SIGWINCH, not by window resize — and whose surface composes with Finder-grade file
-navigation, built as a JUCE application on the MVP audio-plugin architecture.
+navigation, built as a JAM application on the MVP audio-plugin architecture.
 
 **Target End-User:** ARCHITECT (daily driver), then general release.
 
@@ -15,7 +15,7 @@ navigate the filesystem with column lists, OPEN and the FuzzyFinder
 (vim keys) → preview files → open with configured tools → resize/rearrange freely,
 content always intact, full history always reachable.
 
-**Mental model (binding):** EVE is a JUCE application, NOT a terminal. Every widget
+**Mental model (binding):** EVE is a JAM application, NOT a terminal. Every widget
 is a `jam::Component`; all state belongs to `jam::Model`-family state (scalar/mode)
 and the Document SSOT (content). The terminal is one Component — the center core —
 among ours.
@@ -23,8 +23,8 @@ among ours.
 ## Technology Stack
 
 - **Language:** C++17
-- **Frameworks:** JUCE + JAM (jam_terminal, jam_graphics, jam_vulkan, jam_style, jam_markdown, jam_core)
-- **Renderer:** `jam::VulkanLowLevelGraphicsContext` (GPU) and `jam::CpuLowLevelGraphicsContext` (CPU lane), juce software renderer as oracle
+- **Framework:** JAM. The module list is `project-info.md`, table `## modules`
+- **Renderer:** `jam::VulkanLowLevelGraphicsContext` (GPU) and `jam::CpuLowLevelGraphicsContext` (CPU lane)
 - **Build:** self-contained single-file CMakeLists (CAST target oracle), CMake + Ninja
 - **Platform:** macOS (Intel + ARM) and Windows; identical DX
 - **Shape:** standalone application and audio plugin (VST2, VST3, AU). END hosts it in every pane under ENAX; the CLAP format comes later (`PLAN-Grand-Scheme.md` §4.3)
@@ -38,8 +38,8 @@ among ours.
    decodes the bytes into the engine rows; the message thread lays out and
    paints. Lock-free FIFOs (`jam::FIFO`) join them. EVE starts no
    thread. The clock and the history writer run on the serial event contexts
-   of `jam::AsyncUpdater`: a serial GCD queue on macOS, a pool of one thread
-   on Windows (`jam_AsyncUpdater.cpp:11-34`). ARCHITECT: *"why cant we use AUDIO thread as the
+   of `jam::SerialContext`: a serial GCD queue on macOS, a pool of one thread
+   on Windows (`jam_SerialContext.cpp`, constructor). ARCHITECT: *"why cant we use AUDIO thread as the
    READER thread?"*; *"Input: READER, Audio Thread, TTY. Output: Terminal LLGC. also
    Audio thread … Renderer is Vulkan … message thread"*.
    - **The TTY backend clocks the device in the PTY's rhythm.** Each readiness
@@ -48,7 +48,7 @@ among ours.
      the pipe. The processor tick (`EVETerminalProcessor::process()`) never
      waits, locks, or allocates. `jam::AsyncOutputStream` in `jam_terminal` is
      the OS driver seam and paces the inter-tick period of `jam::TerminalClock`
-     with each OS's native mechanism: `juce::WaitableEvent` on macOS (for XNU's
+     with each OS's native mechanism: `jam::WaitableEvent` on macOS (for XNU's
      1024-byte `TTYCLSIZE`, matching 863.5 bytes per read on `seq`,
      `jam/carol/SPRINT-LOG.md:550`), and a one-shot thread-pool timer
      (`SetThreadpoolTimer`) on Windows (for Cygwin's 128 KiB pipe) with a
@@ -64,9 +64,9 @@ among ours.
      nothing is hardcoded, nothing is manual state management, fully event
      driven"*.
    - **The clock is the chain's own.** `EVETerminalProcessor` owns its clock,
-     `jam::VirtualDevice`, and is the clock's `juce::AudioIODeviceCallback`.
+     `jam::VirtualDevice`, and is the clock's `jam::AudioIODeviceCallback`.
      The tick (`audioDeviceIOCallbackWithContext`) runs the chain. Above the
-     seam, JUCE's contract holds: the host tells `EVEProcessor::prepareToPlay`
+     seam, the contract of `jam::AudioProcessor` holds: the host tells `EVEProcessor::prepareToPlay`
      and `releaseResources`, and `processBlock` carries audio only. The wiring
      is the same in every host. ARCHITECT: *"EVETerminalProcessor should own
      the VirtualDevice, hence prepareToPlay upstream still juce contract, we
@@ -97,7 +97,7 @@ among ours.
    driven state machine that is non automatable, real time safe on its own
    thread, guaranteed thread safe on other thread, always concurrent with
    atomic, think of it like reverse direction of APVTS."*
-   - The **AudioModel lane** (APVTS) holds only parameters that a host can
+   - The **AudioModel lane** (`jam::AudioModel`) holds only parameters that a host can
      automate. Their rows are in `Source/layout/parameters.md`. ARCHITECT:
      *"parameters.md always for automatable parameter, a parameter can host can
      automate. this is plugin_bootstrap (that synced identically with KANJUT)
@@ -111,7 +111,7 @@ among ours.
      including OSC 133 and future shell integration is jam::Model parameter,
      still attached to APVTS hence it's a valid stateInfo that the framework
      guarantee for instance serialisation and state preserverance"*.
-   - The Model tree is one child of the APVTS state, so the host serialises
+   - The Model tree is one child of the `jam::AudioModel` state, so the host serialises
      it with the plugin state. It is not a host parameter. ARCHITECT:
      *"what i really mean with non-automatable parameter is PARAMETER tree
      still attached to APVTS but it's not audio parameter, still could be
@@ -127,8 +127,9 @@ among ours.
 9. **One prepare path.** The chain prepares in one place: the clock's start
    (`audioDeviceAboutToStart`). Only the host pair starts and stops the clock:
    `prepareToPlay` starts it, `releaseResources` stops it. Resize, history
-   capacity and state restore restart it (stop → change → start), and
-   only while it runs. ARCHITECT: *"make it consistent then"*; *"prepareToPlay
+   capacity and state restore run the same path (stop → change → start). The
+   clock starts only for a valid window size and an open TTY. ARCHITECT:
+   *"make it consistent then"*; *"prepareToPlay
    upstream still juce contract"*; the restart rule approved with `/go`
    (2026-10-29, Amendment A of the terminal clock plan; the plan is deleted, END `carol/SPRINT-LOG.md:186`).
    **[AMENDED 2026-11-18]** `prepare()` opens the TTY first, with the clock
@@ -152,9 +153,9 @@ among ours.
     PTY that the shell writes to. Each TTY backend states it
     (`TerminalTTY::getDefaultBufferSize`), and the device opens with the value
     of the TTY that is open, a fallback shell included. Before a valid window
-    size opens a TTY, the device opens with the value of the placeholder TTY
-    that the processor holds. The next window size change prepares again with
-    the TTY that then opens. `TerminalTTY::open` takes no buffer size: each
+    size there is no TTY and no open device. The next window size change
+    prepares again with the TTY that then opens. `TerminalTTY::open` takes no
+    buffer size: each
     backend sizes its own seams. EVE computes no capacity:
     - macOS (`TerminalUnixTTY`): 1024, the kernel output queue.
     - Windows native, ConDrv (`TerminalWindowsTTY`, pwsh and cmd): 64 KiB.
@@ -204,7 +205,7 @@ among ours.
     runtime read and the bulk read of one pass, that bulk read gives its
     bytes to EVE. Echo backlog: the runtime gives at most 256 bytes of echo
     per call, echo first (`pty.cc:635-637`, `:686-693`). The pass reads the
-    pty pipe after each runtime read (`cygwinPTY/Source/Session.cpp:212-213`).
+    pty pipe after each runtime read (`cygwinPTY/Source/Session.cpp:221-225`).
     With more than 256 bytes of echo waiting, echo and pty output interleave
     per 256 bytes of echo. ARCHITECT: *"we dont fight window, we dont fight
     msys2-cygwin, we dont fight juce, we empower our architecture with JAM to
@@ -258,7 +259,7 @@ among ours.
       native and third party: the TextEditor writes it, because `getCellBounds` is
       the one cell map. ARCHITECT: *"Preview only. more precisely PreviewComponent"*;
       *"One component for everything ... paint must be always in a single call"*. The
-      view table owns one `jam::PreviewComponent`, and the TextEditor hosts it as a
+      view table owns one `jam::ImagePreviewComponent`, and the TextEditor hosts it as a
       child of its content: *"juce::Component hierarchy is decoupled from
       ownership"*. The content paints fills, then the PreviewComponent, then the text
       in `paintOverChildren`, so text shows over the image. The isomorphism with the
@@ -288,9 +289,11 @@ among ours.
       through the `images` lane into the record, with the image's encoding
       (format, pixel size, compression). The lane also carries the text of an
       OSC 52 write and the record of an OSC 8 link.
-    - Lanes (each `jam::ByteFIFO`, one writer, one reader): `input`
-      (message thread → tick), `images` (tick → the record writer), `commands`
-      (tick → message thread).
+    - Lanes, each with one writer and one reader: `input` (message thread → tick),
+      `commands` and `finderRequests` (shell reports of the tick → message thread),
+      `gridEvents` (grid starts → the view), `images` (tick → the record writer) and
+      `liveSlots` (tick → the reader of the live rows). `liveSlots` is a `jam::FIFO`.
+      The others are `jam::ByteFIFO`.
     - Third-party images: ARCHITECT *"if any application use Sixel, Kitty,
       iTerm2 image protocol EVE will take over"*; *"we dont reinvent new
       protocol, we only take over terminal bytes and render them on actual GUI
@@ -299,7 +302,7 @@ among ours.
     - Widget only. ARCHITECT: *"I want to enforce the architecture fully widget wise
       on juce::Component native contract. no poking layers. TerminalGraphics lane are
       final alternatives only when it was proven to be only way"*. A terminal image
-      shows on the `jam::PreviewComponent` at its cell box. `TerminalGraphics` is not this path.
+      shows on the `jam::ImagePreviewComponent` at its cell box. `TerminalGraphics` is not this path.
 13. **Reflow is the view's.** ARCHITECT: *"winsize dicated by Viewport available
     space … REFLOW, wrapping or unwrapping are NEVER ever affected by SIGWINCH nor
     winsize. it's always GUI exclusive getLocalBounds() only. winsize is TERMINAL
@@ -333,14 +336,14 @@ always UNIDIRECTIONAL, always SSOT, no copy, no shadow state"*.
 
 - **EVE to the host.** A change of `title`, `foregroundProcess`, `cwd`, `zoom`,
   `shellExited` or `markdownFile` calls `updateHostDisplay` with two flags: `parameterInfoChanged` for VST2
-  and AU, `nonParameterStateChanged` for VST3 (`EVEProcessor::valueTreePropertyChanged`).
+  and AU, `nonParameterStateChanged` for VST3 (`EVEProcessor::propertyChanged`).
   The host then reads the state.
 - **The host to EVE.** `setStateInformation` takes a complete state. The `terminal` child
   updates the live terminal rows (`EVETerminalProcessor::setState`). Under END, EVE's tree is
   attached to END's tree. EVE writes a `uuid` row on its model root (one `jam::UUID`). The
-  ENAX rule `server` connects EVE's member `connection` (`jam::ModelConnection`, one
-  `juce::ValueTreeSynchroniser`) on the model tree. The connection listens to `model.state`,
-  so it follows the root that `setStateInformation` installs (`valueTreeRedirected`). END
+  ENAX rule `server` connects EVE's member `connection` (`jam::PropertiesConnection`) on the
+  model tree. The connection listens to the tree of `model`,
+  so it follows the root that `setStateInformation` installs (`propertiesRedirected`). END
   writes `cwd`, `focus`, `width`, `height`, `mode` and an empty `markdownFile` on the
   attached tree, and EVE reacts to the rows. ARCHITECT: *"enax extension or IPC, CHOOSE ONE
   FOR ALL"*. ARCHITECT: *"ONE LANE, ONE PATH, ONE
@@ -363,7 +366,7 @@ always UNIDIRECTIONAL, always SSOT, no copy, no shadow state"*.
 | Component | Position | Job |
 |---|---|---|
 | **Terminal** | center core | Renders the content SSOT + active grid; input → PTY |
-| **FuzzyFinder** | ephemeral dropdown at the active prompt | `jam::FinderComponent` in a `juce::PopupMenu`: a `jam::MatrixComponent` of `SearchPane`, `ListPane` (`DirectoryListComponent`) and `PreviewPane`; fzf search and Finder browse |
+| **FuzzyFinder** | ephemeral dropdown at the active prompt | `jam::FinderComponent` in a `jam::PopupMenu`: a `jam::MatrixComponent` of `SearchPane`, `ListPane` (`DirectoryListComponent`) and `PreviewPane`; fzf search and Finder browse |
 | **Preview** | the FuzzyFinder right pane, or in the terminal cells | images (SKiT decoder formats), Markdown (`StyleMarkdown`), read-only text/code, and styled file metadata (`StyleTerminal`) |
 
 All Components are peers in the app layout. An ephemeral component comes and goes without
@@ -378,7 +381,7 @@ layout event only).
 1. EVE launches → spawns the `shell` setting, `<program> <args>`, in a PTY at the terminal Component's cell size. An empty setting gives the platform default: `C:/msys64/usr/bin/zsh.exe -l` on Windows, `$SHELL` (else `/bin/zsh`) on macOS. ARCHITECT: *"why not let user declare explicitly? `<program> <args>`"*; "One row, empty = platform"
 2. Bytes flow: PTY → the clock's tick (`EVETerminalProcessor`'s `jam::VirtualDevice`) → decoder → engine rows → history and live FIFOs → TextEditor (message thread) → layout → paint
 3. Keyboard/mouse → TerminalKeyboard/TerminalMouse encoders → PTY write
-4. Shell exits → the `shellExited` row turns on, and `EVEView` shows `shell exited` in the message overlay; history remains browsable. `EVEView` then invokes `StandardApplicationCommandIDs::quit` through its `commandManager`. In standalone that quits the application. In a plugin no target takes the command, and END closes the pane from the row. ARCHITECT: *"`exit` should close END's pane (exit eve)"*; *"standalone eve should exit, close the app. why cant this be SSOT?"*
+4. Shell exits → the `shellExited` row turns on, and `EVEView` shows `shell exited` in the message overlay; history remains browsable. `EVEView` then invokes `jam::StandardCommandIDs::quit` through its `commandManager`. In standalone that quits the application. In a plugin no target takes the command, and END closes the pane from the row. ARCHITECT: *"`exit` should close END's pane (exit eve)"*; *"standalone eve should exit, close the app. why cant this be SSOT?"*
 
 **Error handling:**
 
@@ -410,7 +413,7 @@ layout event only).
    the record outlives the view. ARCHITECT: *"TextEditor INDEED hold the
    history but already materialised on demand. that's exactly the design. but
    the document SSOT outlives the widget."*
-   - The record follows the JUCE disk-streaming pipeline. ARCHITECT: *"follow
+   - The record follows the disk-streaming pattern of an audio reader. ARCHITECT: *"follow
      JUCE pattern, API verbatim? within the adherence into our CONTRACT?"*
      The ring of `jam::TerminalBuffer` carries the history rows. The writer
      drains them and writes each row once to the swap's index and segment
@@ -474,7 +477,7 @@ layout event only).
        (`ImageRecord::addIndexExtent`).
      - The TextEditor publishes the first image of its image boxes as the
        terminal Model row `heldImage` (`parameters.md`), through a
-       `juce::Value` on the message thread (`TextEditor::setImageBounds`,
+       `jam::Value` on the message thread (`TextEditor::setImageBounds`,
        `getHeldImage`). The writer reads the raw atomic
        (`EVETerminalProcessor::writePendingData`). It reuses no index entry and
        no extent of that image or of a later image. ARCHITECT: *"AST update is
@@ -485,7 +488,7 @@ layout event only).
        it's belong to Model parameter"*.
      - The history job of the view publishes the first line that it reads as
        the terminal Model row `heldLine` (`parameters.md`), through a
-       `juce::Value` on the message thread
+       `jam::Value` on the message thread
        (`TextEditor::HistoryJob`). The writer reads the raw atomic
        (`EVETerminalProcessor::writePendingData`). It reuses no byte of that
        line or of a later line. The rows that do not fit stay in the row ring
@@ -521,10 +524,9 @@ layout event only).
          extent source at least doubles its bytes, so the count of extents is
          bounded.
        - Thread. `EVETerminalProcessor::prepare()` and `clearHistory()` run on
-         the message thread (`JUCE_ASSERT_MESSAGE_THREAD`). VST2 can call
-         `prepareToPlay` from the process callback when the host never sent
-         `effMainsChanged` (`juce_audio_plugin_client_VST2.cpp:392-398`). That
-         host fault fails the assert.
+         the message thread (`EXPECT_MESSAGE_THREAD`). The VST2 wrapper prepares
+         only on `effMainsChanged` (`jam_Vst2Wrapper.cpp:35-43`), never from the
+         process callback.
      - `[AMENDED 2026-11-19]` Told workers. This item supersedes the names and
        the boundary storage of the item above. ARCHITECT: *"if
        Terminal<Processor> is analogous to DSP processor (check filter-strip
@@ -543,26 +545,27 @@ layout event only).
          its hold store. The in-place reads `setLineData` and `setImageData`
          take the row atomics. `setLiveData` takes the `liveSlots` lane.
        - Grid starts. `firstLine` reaches the view only as the Model row.
-         `applyGridEvents` drains the grid lane, then drops the grid starts
+         `setGridEvents` drains the grid lane, then drops the grid starts
          below the row.
        - Lanes. EVE owns every cross-thread lane: `input`, `commands`,
-         `gridEvents`, `images`, `liveSlots`. Each worker gets its lane as an
+         `finderRequests`, `gridEvents`, `images`, `liveSlots`. Each worker gets its lane as an
          argument. Free space and ready count are lane API.
        - Screen. The decoder holds the active screen and tells the buffer
          with `setScreen`.
        - TTY session. `tty` exists only while the session is open. `prepare()`
          opens the clock only for a valid winsize, and opens the TTY only when
-         `tty` is empty. `releaseResources()` destroys the session.
+         `tty` is empty. `releaseResources()` stops the clock and closes the
+         device. The session stays open.
        - Windows console. The console holds the cursor, the winsize, the pen
          and the two console modes. The decoder tells the cursor and the pen
          at the end of each `process()` pass. The winsize goes through
-         `ttyResize`, an `AsyncUpdater::Work` on the device context that reads
+         `ttyResize`, a `jam::SerialContext::Work` on the device context that reads
          the `winsize` row. All tells run on the context of the console
          requests.
        - Names. ARCHITECT: *"set is not only value, it's also data"*;
          *"apply is operational … the body of `apply` are `set` operation"*.
          `apply` stays on lane drains and operations (`applyPendingData`,
-         `applyBytes`, `applyWinsize`).
+         `applyBytes`).
    - The TextEditor is the receiver. A job builds each history block of the swap
      (`Swap::linesPerBlock` lines each) off the message thread, from the tail
      block to the head block. A job builds a resident block again when its line count,
@@ -589,30 +592,37 @@ layout event only).
   ARCHITECT: *"user scroll up always win"*. A typed key returns the view to the tail.
   In NORMAL, `G` returns to live tail.
 - Keyboard (terminal Component focused): the TextEditor starts in TERMINAL mode,
-  where every key goes to the shell. `` ` `` then `]` enters NORMAL, a read-only,
-  copy-only view of the history; `Esc` or `i a I A o O` return to TERMINAL. In NORMAL:
+  where every key goes to the shell. `` ` `` then `escape` enters NORMAL, a read-only,
+  copy-only view of the history; `Esc` or `i a I A o O` return to TERMINAL. `` ` `` then
+  `v`, `V` or `ctrl+v` enters VISUAL, V-LINE or V-BLOCK directly. In NORMAL:
   `k`/`j` line up/down, `Ctrl+u`/`Ctrl+d` half-page, `gg` top of history, `G` live
   tail, `v`/drag select, `y` yank. TextEditor keeps the vim contract: a yank ends in its
   default mode. The `defaultMode` row of the Model tells EVE's editor TERMINAL. ARCHITECT:
   *"`default` mode is NORMAL, TERMINAL, READER. so returning to `default` with ESC from
-  modal state always return to NORMAL, TERMINAL, READER"*. ARCHITECT: *"` is bind key to enter TERMINAL
-  modal mode. ` + ], TERMINAL modal mode is TextEditor NORMAL"*; *"return to terminal,
+  modal state always return to NORMAL, TERMINAL, READER"*. ARCHITECT: *"to make it consistent
+  for jam::TextEditor, at TERMINAL mode, with prefix (`) - prefix + esc NORMAL - prefix +
+  ctrl +v V-BLOCK - prefix + V V-LINE - prefix + v VISUAL so we are using tmux pattern with
+  prefix + vim default keyboard shortcut for parity (at TERMINAL mode). note that this is
+  default, generated with table to config, that user can override"*. These words supersede
+  the `]` key of *"` + ], TERMINAL modal mode is TextEditor NORMAL"* and *"Enter V-BLOCK"*
+  for `ctrl+v` in TERMINAL. ARCHITECT: *"` is bind key to enter TERMINAL modal mode"*;
+  *"return to terminal,
   history should not be editable. read only, copy only"*; *"enter NORMAL mode, VISUAL
   mode - yank should immediately back to TERMINAL. not staying in the mode"*;
   *"TextEditor is VIM core parity, functionally. Normal, Insert, Visual must work as
   is, that's the CONTRACT. TERMINAL mode is special mode ... this state belong to its
   owner, its Orchestrator: EVEView"*.
-- V-BLOCK: `ctrl+v` enters it from NORMAL, VISUAL and TERMINAL, so the shell and a
-  program in the terminal do not receive `ctrl+v`. The selection is a screen rectangle
-  from the anchor cell to the cursor cell. `h j k l` step one screen cell, past the end
-  of a line and through wrapped and grid rows. Yank copies the cells in the rectangle.
-  ARCHITECT: *"ctrl+v rect block should be FREE"*; *"i could not just move to any
-  cell"*; for `ctrl+v` in TERMINAL: *"Enter V-BLOCK"*.
+- V-BLOCK: `ctrl+v` enters it from NORMAL and VISUAL. From TERMINAL it is `` ` `` then
+  `ctrl+v`, so a program in the terminal receives `ctrl+v`. The selection is a screen
+  rectangle from the anchor cell to the cursor cell. `h j k l` step one screen cell, past
+  the end of a line and through wrapped and grid rows. Yank copies the cells in the
+  rectangle. ARCHITECT: *"ctrl+v rect block should be FREE"*; *"i could not just move to
+  any cell"*.
 - Mouse: a press sets the cursor and the anchor. A drag enters VISUAL only at 2 cells
   from the anchor. A release in another mode opens the link under the cursor. A program
   that enabled mouse reports takes the mouse first. ARCHITECT: *"dragging in range of 2
   or more cell then start VISUAL and select"*.
-- File drop: EVEView is the `juce::FileDragAndDropTarget`. The processor quotes each
+- File drop: EVEView is the `jam::FileDragAndDropTarget`. The processor quotes each
   path for the shell and joins the paths with a space. The TextEditor returns to
   TERMINAL and pastes the text, bracketed when the terminal reports bracketed paste.
   The drop sends no Enter. EVEView refuses a drag when a path holds a control byte,
@@ -635,7 +645,7 @@ to 29b and 50 to 66. ARCHITECT: *"current understanding is the CANON moving forw
 
 **cwd tracking:** shell integration emits OSC 7; EVE updates `cwd` in the Model.
 
-**Path form:** the file URI is the transport form. The internal form is the path that `juce::File` takes natively: `C:/Users/x` on Windows, `/Users/x` on macOS. Each shell sends a conforming file URI in its own native terms: MSYS2 through `cygpath -m`, PowerShell through `$PWD.Path`. The decoder turns the URI into the path. No reader converts a path. ARCHITECT: *"`native` implementation always at the very first INPUT to read and very last OUTPUT"*; *"whatever juce implemented as `native` dont fight it"*; *"fix the cause not the symptoms, fix the design, design by contract. unidirectional data flow"*.
+**Path form:** the file URI is the transport form. The internal form is the path that `jam::File` takes natively: `C:/Users/x` on Windows, `/Users/x` on macOS. Each shell sends a conforming file URI in its own native terms: MSYS2 through `cygpath -m`, PowerShell through `$PWD.Path`. The `cwd` row holds the file URI. A reader gets the path through `jam::URL::getLocalFile`. ARCHITECT: *"`native` implementation always at the very first INPUT to read and very last OUTPUT"*; *"whatever juce implemented as `native` dont fight it"*; *"fix the cause not the symptoms, fix the design, design by contract. unidirectional data flow"*.
 
 **Column lists:** the TextEditor tracks the column lists of the history. ARCHITECT:
 *"Left/Right Panel is NOT for ls/eza whatever CLI run as file list"*; *"ls can be
@@ -645,7 +655,7 @@ default it always starts to show hyperlinks on for latest column list, but by en
 let say LIST mode we could then traverse to shift the the "selected" active column list
 that we can operate OPEN mode, or clicking. the indicator is the hyperlinks
 (underline)"*.
-LIST mode in this quote is superseded by OPEN mode (`:648-649`).
+LIST mode in this quote is superseded by OPEN mode (**OPEN mode** below).
 1. A column list is *"Any block with real files"*. The filesystem decides, against the
    `cwd` row of that block. No rule names a program.
 2. A grid entry is one candidate. Any other line is one candidate, then each of its
@@ -705,6 +715,16 @@ rulings 30 to 49.
    - Fuzzy finder mode: *"at fuzzy finder mode (inset, search bar not empty), left pane file
      list filtered, right side Preview Component exactly like fzf"*; *"from cwd recursively
      to deepest hierarchy"*.
+   - [AMENDED 2026-12-22] ARCHITECT: *"Finder has 2 mode. Fuzzy and Finder. Fuzzy is default
+     parity UX as fzf. Finder we can browse."*; *"`esc` is Finder mode, `i` (insert) is fuzzy
+     mode, type to filter. dismiss only at Finder mode, so manual dismissal is double esc as
+     default."* Each request opens the finder in Fuzzy mode.
+   - The host gives the modes. ARCHITECT: *"dont hardcode Fuzzy or Finder to FinderComponent.
+     the content could be dynamically created from anywhere, any data, index is exact same
+     contract. but the the list is not always file from cwd."* `EVEView::addFinder` sets the
+     `mode` and `defaultMode` rows, and gives `jam::FinderComponent` the pane that each mode
+     focuses. A request with a `source` shows its lines as they are, with no parent row and
+     no hidden filter.
 4. ARCHITECT: *"search bar IS fzf. eve finder IS fzf. only different on representation."*;
    *"both could be exactly implemented on one SSOT design"*. The file tree shows its entries
    in the order that its caller gives.
@@ -747,7 +767,7 @@ by extension to its config"*; *"Free rows: change jam"*.
 **Preview family** [AMENDED 2026-11-07]: ARCHITECT: *"what actually current
 PreviewComponent is ImagePreviewComponent"*; *"PreviewComponent content then could be
 contextual: FilePreviewComponent, MarkdownComponent, ImagePreviewComponent, PdfComponent
-etc"*. The name `jam::PreviewComponent` below is the image component until the rename.
+etc"*. `jam::PreviewComponent` holds the content. `jam::ImagePreviewComponent` shows the images.
 `jam::TextEditor` replaces `MarkdownComponent`. ARCHITECT: *"MarkdownComponent could be
 deleted"*; *"TextEditor now serves as the SSOT of Text rendering widget. setReadOnly
 (true), becomes preview widget."*; *"images, including mermaid now delegated to
@@ -784,10 +804,10 @@ everything IS IDENTICAL, SSOT. the only difference is: LookAndFeel."*
 not inlined. Because we also want gif to be animated, that's need timer."*;
 *"the component could be SSOT, exactly ONE path, on API, only differs what
 dictate the layout, and what command tell them to be visible."*
-- `jam::PreviewComponent` materialises every image source: a file path (the
+- `jam::ImagePreviewComponent` materialises every image source: a file path (the
   native signal) or a record image (a takeover). One vertical-blank clock plays and
   loops every GIF. Each image fits its box with the aspect ratio kept. It calls
-  native JUCE API only.
+  native JAM graphics API only.
 - Markdown: ARCHITECT *"opening md from ls is telling View to load md and render
   Markdown like current whelmed render the harness, it's always read-only
   anyway"* — a read-only `jam::TextEditor` (registered as `Id::markdown`,
@@ -834,13 +854,13 @@ behaviour must be identical. we only swap the Component"*.
 - [2026-11-05] ARCHITECT: *"i actually think Preview should be the first to
   implement CORRECTLY, and wire thorugh the whole terminal protocol"*. This
   replaces the 2026-10-31 ruling *"NO PREVIEW COMPONENT"* and the 2026-10-30 Preview
-  column in EVEView. One `jam::PreviewComponent` is a child of the TextEditor
+  column in EVEView. One `jam::ImagePreviewComponent` is a child of the TextEditor
   content, and text paints over it. It paints every visible image in one call.
 
 ### Feature 6: Configuration
 
 - Markdown tables + CSS, CAST conventions (colour + appearance custom properties;
-  data tables for keymaps, open-with rules, shell, fonts; `EMBOLDEN` is on by
+  data tables for keymaps, open-with rules, shell, fonts; `EMBOLDEN` is off by
   default; `HISTORY_CAPACITY` is 10000 (lines of terminal history that the record keeps); EVE bundles Display Mono, the Nerd Font symbol face and the two Noto
   faces, so icons and symbols render with no system font. ARCHITECT: *"eve should
   bundle nerd font, just like endless with display mono. it should work OOTB"*;
@@ -907,7 +927,7 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
      to the `winsize` row of the Model lane. EVEProcessor hears the row on its own
      `model.state` listener and tells the chain `prepare()`. ARCHITECT: *"must be
      UNIDIRECTIONAL, one flow, one path"*. `prepare()` is a setup change of its driver, `jam::VirtualDevice`, in
-     the JUCE order (stop, open, start). `audioDeviceAboutToStart` prepares the grid
+     this order: stop, open, start. `audioDeviceAboutToStart` prepares the grid
      and sends `TIOCSWINSZ` and `SIGWINCH`. ARCHITECT: *"VirtualDevice is our audio
      drivers"*; *"then just reset at sigwinch? winsize changed, prepare whatever"*.
   - ARCHITECT: *"resizing can call SIGWINCH, clear live buffer, realloc, then
@@ -936,9 +956,9 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
     3. The TextEditor computes the winsize from the cells of its terminal area
        (the viewport less the scroll bar). It writes the winsize only while
        `isResizing` is false, and only when the winsize is valid.
-    4. The Model `winsize` row has no default. `audioDeviceAboutToStart` prepares
-       the grid and opens the TTY only with a valid winsize (`parameters.md:57`,
-       `EVETerminalProcessor.cpp:402-403`). ARCHITECT: *"Amend SPEC (Recommended)"*.
+    4. The Model `winsize` row has no default. `EVETerminalProcessor::prepare` opens the
+       TTY only with a valid winsize, and `audioDeviceAboutToStart` prepares the grid.
+       ARCHITECT: *"Amend SPEC (Recommended)"*.
        A fresh start has no valid winsize until a layout writes one. The view
        builds the TextEditor with its gate open (`jam_ViewEditor.h:127-130`), and
        that first write forks the shell. A restored state forks at the restored
@@ -955,11 +975,11 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
        can override, disk always win. but when hosted on END that values are
        ignored"*. Under END, the ENAX rule `size` replaces that write, so the rows stay
        empty until END writes them.
-       A host sizes the editor through the JUCE editor contract (`setBounds`); it
+       A host sizes the editor through the plug-in editor contract (`setBounds`); it
        never writes the rows through `setStateInformation`. `EVEView::resizeEnd`, the
        final stop of a resize, writes the size the editor has into the rows, with no
        host-type branch, as EVE commit 0ea0fb4 did. The saved state carries the rows,
-       and JUCE saves it. ARCHITECT: *"sole author of winsize is WINDOW, downstream to
+       and the host saves it. ARCHITECT: *"sole author of winsize is WINDOW, downstream to
        eventually reach winsize"*; *"at END as the host, sole autor is END"*;
        *"already deterministically solved in the past commit. probably wrong
        implementation but the principle HOLDS"*.
@@ -987,9 +1007,9 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
   extent when the slot size does not grow, and drops a ready slot
   (`jam_document/document/jam_Swap.cpp`). Rulings: Feature 2, item 3, block
   `[AMENDED 2026-11-19]`.
-- **Pull:** on each vblank of its display (`juce::VBlankAttachment`), the
-  TextEditor calls the view getter. The getter flushes the terminal Model and
-  gives the swap. The TextEditor installs each finished history block job
+- **Pull:** on each vblank of its display (`jam::VBlankAttachment`), the
+  TextEditor calls the view getter. The getter gives the swap. The
+  TextEditor installs each finished history block job
   (`Swap::linesPerBlock` lines each) and the finished live block job, then
   sets the content size, then scrolls to the tail in terminal mode when the view sat
   at the tail before the update (`TextEditor::addBlocks`). Then
@@ -1027,18 +1047,18 @@ plugin state, from `AudioModel::getOrCreateComponentState (componentID)`: `visua
 `cursorWantedColumn`, `anchorLine`, `anchorColumn`, `count`, `numOperatorRepeats` and
 `pendingOperator`. The host serialises this node with the rest of the plugin state.
 
-`TextEditor` is a `juce::ValueTree::Listener` of both trees. Its `valueTreePropertyChanged`
+`TextEditor` is a `jam::Properties::Listener` of both trees. Its `propertyChanged`
 dispatches the changed property through a `Function::Map`.
 `TextEditorStatusBar` binds the same two trees. It shows the mode and the
 `line:column` ruler in `normal` and `visual` mode. The left segment holds the mode in
 bold, and the right segment holds the ruler. A visual label is `VISUAL`, `V-LINE` or
-`V-BLOCK`. Its colours are EVE's, in `Source/layout/style.css`, block `.appearance` (`:66-72`): one colour id for each
+`V-BLOCK`. Its colours are EVE's, in `Source/layout/style.css`, block `.appearance` (`:67-73`): one colour id for each
 shown mode, the label text, the ruler segment, the ruler text, and the bar. ARCHITECT:
 *"NORMAL, VISUAL, INSERT, etc could have its own unique colour, while the text colour
 remains contrast"*; *"visual line should be V-LINE not VISUAL LINE, as V-BLOCK not
 VISUAL BLOCK"*; *"remove the unused END's colours. add to EVE"*.
 
-The unnamed register is `juce::SystemClipboard`.
+The unnamed register is `jam::SystemClipboard`.
 
 `TerminalModel` no longer exists — the class is deleted. The video lane
 (`TerminalVideo`, `CellFifo`, `Row`) is deleted with it.
@@ -1051,21 +1071,10 @@ terminal/Model.h:17-28`). ARCHITECT: *"you could learn how endless manage its
 terminal state machine … factually raw bytes test beats all terminal in
 comparison"*.
 
-- **Schema.** `Source/layout/parameters.md`, table `## model` (`:14-148`), columns
+- **Schema.** `Source/layout/parameters.md`, table `## model`, columns
   `id`, `type`, `max`, `default`, `runtime`, `description`. `jam::ModelLayout` (jam_data_structures) reads it,
   the sibling of `jam::ParameterLayout` for `parameters.md`.
-- **Rows.** `applicationCursor`, `bracketedPaste`, `mouseTracking`, `cursorShape`,
-  `keyboardFlags`, `mouseSgr`, `cursorVisible`, `alternateScreen`, `isRecording`,
-  `shellExited`, `cursor`, `numCommands`, `numPrompts`, `outputBlock`, `preview`,
-  `previewBox`, `winsize`, `cwd`, `title`, `foregroundProcess`, `url`, `markdownFile`,
-  `syncOutput`, `clipboard`, `background`, `zoom`, `width`, `height`, `mode`, `defaultMode`,
-  `focus`, `autoWrap`, `originMode`, `insertMode`, `isWrapPending`, `activeLink`,
-  `scrollingRegion`, `savedCursorNormal`, `savedCursorAlternate`, `pen`, `savedPenNormal`,
-  `savedPenAlternate`, `keyboardFlagsInactive`, `keyboardModesNormal`,
-  `keyboardModesAlternate`, `numKeyboardModesNormal`, `numKeyboardModesAlternate`,
-  `syncStart`, `layer`, `sequence`, `pendingClipboard`, `heldLine`, `heldImage`, `firstLine`,
-  `endLine`, `closedLine`, `lineIndex`, `firstImage`, `endImage`, `imageIndex`, `inputMode`,
-  `outputMode`, `finderDirectory`, `numFinderRequests` and `shellNotFound` (`parameters.md`, `## model`).
+- **Rows.** The rows are the table `## model` of `parameters.md`.
   ARCHITECT: *"everything should
   be Parameter, no strays ana manual state management allowed"*. `cursor` is one int: `jam::Cell::Point::pack()`, so the line and
   the column change together. `cursorShape` is a key of `map::CursorShape`, from
@@ -1075,29 +1084,33 @@ comparison"*.
 - **Producer.** The decoder (`jam::TerminalProcessor`) keeps its working state
   and fires one event per value at the end of each drain. The owner's handlers
   write the Model with `storeValue`: an atomic store and a dirty mark. The
-  write takes no lock, allocates nothing and posts no message. A one-time
+  write takes no lock and allocates nothing. It sets a pending flag and wakes the message loop. A one-time
   binding of each parameter measured 3.3 s slower on the 100M run
   (2026-10-29: 1:07.39 against 1:04.18), so the handlers keep `storeValue`.
   ARCHITECT: *"regression is FACTS"*.
-- **Flush.** The Model runs no timer. The vblank pull flushes it to its tree on
-  the message thread, on the same tick that reads the live frame.
-  `getStateInformation` also flushes it, under the message-manager lock, before
-  it copies the state.
+- **Flush.** The Model mirrors its dirty rows to its tree on the message thread. A store
+  triggers the async update of the Model, and a one-shot timer limits the flush to 120 Hz
+  (`jam::Model::handleAsyncUpdate`).
+  `getStateInformation` copies the state with `Model::copyState`, on the message
+  thread. The plugin wrapper moves a host save and a host load to that thread
+  (`PluginWrapper::saveState`, `PluginWrapper::loadState`, through
+  `MessageManager::callSync`), so only bytes cross threads. ARCHITECT:
+  *"Properties are drop in replacement for juce::ValueTree"*.
 - **Consumers.** Each text editor binds its own instance's `terminal` row and
   listens to it (`TextEditor::bindToModel`). The caret and the record gate react
   through the editor's property map. The key and mouse encoders read the row
   when an event arrives, and send the bytes through the `terminalInput` chain
   event (`TextEditor::bindToEvents`).
-- **Tree.** The Model tree is the `terminal` child of the APVTS state.
+- **Tree.** The Model tree is the `terminal` child of the `jam::AudioModel` state.
   `getStateInformation` writes the model, `model.copyState()`, less the rows that `parameters.md`
   marks `runtime` and less the `gridStarts` child: a preset filters at save. ARCHITECT: *"END as
   whole application including ALL its plugin instance not limited to EVE terminal session
   preserverance is the CONTRACT"*; a preset *"never copy it filters"*. On `setStateInformation`,
   EVE suspends processing. The Model applies the values that the restored `terminal` child holds
   (`jam::Model::setValuesFrom`), as a preset load applies the values it holds, and its tree
-  replaces the restored child in the incoming state. Then the APVTS replaces its whole tree, so
+  replaces the restored child in the incoming state. Then the `jam::AudioModel` replaces its whole tree, so
   one tree remains. No callback takes part: `jam::PluginEditor` owns `onSetState`. `prepare` resets the
-  decoder rows from the decoder: `TerminalProcessor::reset` publishes its state (`applyEvents`),
+  decoder rows from the decoder: `TerminalProcessor::reset` publishes its state (`setEvents`),
   and the Model flushes it on the message thread. A host saves and restores the whole state only; it never reads or writes a row
   inside it (Architecture Constraints). ARCHITECT: *"why we need copy? why we need
   pluginState?"*; *"POKING getState/setState MANUALLY IS NOT ALLOWED. it's ARCHITECTURAL
@@ -1117,41 +1130,44 @@ later sprints implement it.
 
 | Action | Normal | Visual | Terminal |
 |---|---|---|---|
-| Move left | `h` | `h` | |
-| Move down | `j` | `j` | |
-| Move up | `k` | `k` | |
-| Move right | `l` | `l` | |
+| Move left | `h` `cursor left` | `h` `cursor left` | |
+| Move down | `j` `cursor down` | `j` `cursor down` | |
+| Move up | `k` `cursor up` | `k` `cursor up` | |
+| Move right | `l` `cursor right` | `l` `cursor right` | |
 | Word forward | `w` | `w` | |
 | Word backward | `b` | `b` | |
 | Word end | `e` | `e` | |
-| Line start | `0` | `0` | |
-| Line end | `$` | `$` | |
+| Line start | `0` `home` | `0` `home` | |
+| Line end | `$` `end` | `$` `end` | |
 | Document start | `gg` | `gg` | |
 | Document end | `G` | `G` | |
-| Half page up | `ctrl+u` | `ctrl+u` | |
-| Half page down | `ctrl+d` | `ctrl+d` | |
+| Half page up | `ctrl+u` `page up` | `ctrl+u` `page up` | |
+| Half page down | `ctrl+d` `page down` | `ctrl+d` `page down` | |
 | Return to terminal | `escape` `i` `a` `I` `A` `o` `O` | `escape` `i` `a` `I` `A` `o` `O` | |
-| Enter normal | | | `` `] `` |
-| Enter visual (character) | `v` | `v` | |
-| Enter visual (line) | `V` | `V` | |
-| Enter visual (block) | `ctrl+v` | `ctrl+v` | `ctrl+v` |
+| Enter normal | | | `` ` `` then `escape` |
+| Enter visual (character) | `v` | `v` | `` ` `` then `v` |
+| Enter visual (line) | `V` | `V` | `` ` `` then `V` |
+| Enter visual (block) | `ctrl+v` | `ctrl+v` | `` ` `` then `ctrl+v` |
 | Yank | `y` | `y` | |
 | Copy | `cmd+c` / `ctrl+shift+c` | `cmd+c` / `ctrl+shift+c` | |
 | Paste | | | `cmd+v` / `ctrl+shift+v` |
+| New line in the shell input | | | `shift+return` |
 | Enter OPEN | | | `` `o `` |
+| Zoom in, out, reset | `cmd+=` `cmd+-` `cmd+0` | `cmd+=` `cmd+-` `cmd+0` | `cmd+=` `cmd+-` `cmd+0` |
+| Open the settings | `cmd+,` | `cmd+,` | `cmd+,` |
 
 | Action | OPEN | Markdown panel | FuzzyFinder |
 |---|---|---|---|
 | Open | label key | | `shift+return` |
 | Next page of labels | `tab` | | |
-| Next column list | `ctrl+shift+k` | | |
-| Previous column list | `ctrl+shift+j` | | |
+| List down | `ctrl+shift+j` | | |
+| List up | `ctrl+shift+k` | | |
 | Return to terminal | `escape` | | |
-| Close the panel | | `cmd+w` | `cmd+w`; `escape` in the search bar, when the finder opened in it |
+| Close the panel | | `cmd+w` | `escape` in the list |
 | Open the finder (from Terminal) | | | `ctrl+f` |
 | Tree down, up, left, right | | | `j` `k` `h` `l` (and the arrows; `return` opens a folder) |
 | Type in the search bar | | | `i` |
-| Return to the tree | | | `escape` in the search bar, when the finder opened in the tree |
+| Return to the list | | | `escape` in the search bar |
 | Fuzzy down, up | | | `ctrl+j`, `ctrl+k` (and down, up arrows) in the search bar |
 | Accept the row | | | `return` in the search bar |
 | Mark the row, then move down | | | `tab` |
@@ -1160,21 +1176,27 @@ later sprints implement it.
 Under END, END's prefix layer takes `o` for OPEN. The hosted EVE drops its own `open` row.
 
 The default keys belong to the command's state owner. The text editor commands
-and their keys, modes and layers are jam tables (`jam/cast/gui_basics.md`); zoom is
+and their keys, modes and layers are one jam table (`jam/cast/gui_basics.md`,
+`textEditorKeys`), one row for each binding; zoom is
 EVE's (`map::CommandId`). The first key
 of a Copy or Paste cell is macOS, the second Windows, so `ctrl+c` still sends
 `\x03`. Paste sends the clipboard to the shell, wrapped in the bracketed-paste
 markers while the shell sets DEC 2004 (`TextEditor::setPaste`). A row of
-`display.md`'s `keys` table replaces every default row of its command name
-(`EVEView::addCommands`). A value of one or two characters is matched by text
-character and is case-sensitive; a two-character cell (`gg`) is a sequence. A JUCE
+`display.md`'s `keys` table replaces the default rows of its command name in the
+same mode and layer. A row with an empty mode replaces them in every mode. A row of
+`display.md` wins over a default row on the same key (`CommandManager::setKeyPresses`).
+A value of one or two characters is matched by text
+character and is case-sensitive; a two-character cell (`gg`) is a sequence. A
 key description (`ctrl+u`, `escape`) names a non-printing key. `display.md` hot-reloads
-the keys. The prefix key (`` ` ``) enters the prefix layer, and `]` there enters
-NORMAL from TERMINAL; `` ` `` pressed twice types `` ` `` in the shell. Any other key
+the keys. The prefix key (`` ` ``) enters the prefix layer. In the layer, `escape` enters
+NORMAL from TERMINAL, and `v`, `V` and `ctrl+v` enter VISUAL, V-LINE and V-BLOCK.
+`display.md` lists the prefix key and these four rows, so the user can override each one.
+`` ` `` pressed twice types `` ` `` in the shell. Any other key
 in the layer is dropped. `sequenceTimeout` (jam default 1000 ms; a `keys` row
 overrides it) ends a sequence or a layer. Under END, END's own prefix layer and
 `normal` command drive NORMAL through EVE's `mode` Model row, and the hosted
-EVE drops its own `prefix`, `normal` and `open` rows (`EVEView::getViewDefaultKeys`).
+EVE drops its own prefix key and every row of the prefix layer, from the defaults and
+from `display.md` (`EVEView::addCommands`, `CommandManager::removeLayer`).
 END also tells EVE its keyboard focus through the `focus` Model row; EVE takes
 keyboard focus when it turns on, and closes an open finder when it turns off
 (`EVEView::registerTerminalEvents`). `commandManager` is EVE's, not `jam::PluginEditor`'s, and
@@ -1193,11 +1215,11 @@ outline"*.
 
 **Config.** `display.md` follows END's contract. The binary carries the defaults.
 `default-eve.md` gives `display.md` (`PluginEditorLayout::getDefaultSettings`). The one
-`Source/layout/style.css` gives `theme.md`: `PluginEditorLayout::getThemeSettings` writes
-the tree that `Css::getValueTree` builds from the css document of the binary. A valid
+`Source/layout/style.css` gives `theme.md`: `ConfigDocument::toDocument` makes the document
+from the css document of the binary, and `MarkdownWriter::getText` writes it. A valid
 disk copy overlays the defaults row by row (`PluginEditorLayout::getSettingsTree`,
-`Model::setValuesFrom`). The front-matter version gates a rewrite of an older file
-(`ConfigDocument::getOrCreateDefaultFile`); agents never change a version. Every key
+`Properties::setValuesFrom`). The front-matter version gates a rewrite of an older file
+(`ConfigDocument::getOrCreateFileDocument`); agents never change a version. Every key
 is lower-case words; the reader formats it when it creates the row. Each product owns
 one `style.css`. In EVE it has these blocks: `:root` holds the named palette,
 `.appearance` holds the colour ids and font ids, `.metrics` holds the metrics,
@@ -1233,7 +1255,7 @@ An end-user can:
 
 ## Architecture Constraints (binding, from `PLAN-Grand-Scheme.md` §8)
 
-- ❌ The tick: ValueTree, Document, mutex, allocation, block, yield, sleep. The
+- ❌ The tick: `jam::Properties`, Document, mutex, allocation, block, yield, sleep. The
   wait between ticks belongs to the driver. ARCHITECT: *"audio thread STILL
   LOCK FREE, processBlock never blocked as PROCESSOR"*
 - ❌ Widget-owned content; paint-path writes
@@ -1246,23 +1268,23 @@ An end-user can:
   that mirrors a Model value, a second dirty flag
 - ❌ A second prepare path beside the clock's start. The clock starts through
   `prepare()` only: from the host's `prepareToPlay`, from a `winsize` change,
-  from a `cwd` change, and from `clearHistory`, which runs its body through the same setup change.
+  from a state restore, and from `clearHistory`, which runs its body through the same setup change.
   `releaseResources` stops it and closes the device. ARCHITECT: *"winsize changed,
   prepare whatever"*; *"must be UNIDIRECTIONAL, one flow, one path"*
 - ❌ A second thread context between PTY readiness and the clock
 - ❌ A manual call of `getStateInformation` or `setStateInformation` to read or write one
   value (a row, a size, a focus), or to carry rows between a host and EVE. A host saves
-  and restores the whole state; JUCE guarantees that contract. ARCHITECTURAL CONTRACT.
+  and restores the whole state; `jam::AudioProcessor` guarantees that contract. ARCHITECTURAL CONTRACT.
   ARCHITECT: *"POKING getState/setState MANUALLY IS NOT ALLOWED. it's ARCHITECTURAL
   CONTRACT GUARANGEED by juce."*
 - ✅ Single-surface: one PTY, one buffer, one widget per instance; END muxes
 - ✅ Two lanes, one tree: AudioModel for automatable parameters, jam::Model for
-  the terminal state machine, its tree inside the APVTS state
+  the terminal state machine, its tree inside the `jam::AudioModel` state
 - ✅ `EVETerminalProcessor` owns its clock in every host; above the seam,
-  JUCE's contract. ARCHITECT: *"we only take over the control at seam we need
+  the contract of `jam::AudioProcessor`. ARCHITECT: *"we only take over the control at seam we need
   to drive ourselves"*
 
 ---
 
 *Exact key strings, message strings, and default values above are shipped defaults
-proposed by COUNSELOR — ARCHITECT's correction pass amends them in place.*
+proposed by CONDUCTOR — ARCHITECT's correction pass amends them in place.*

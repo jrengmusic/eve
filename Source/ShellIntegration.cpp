@@ -3,8 +3,12 @@
 static constexpr std::string_view zshDirectory { "zsh" };
 static constexpr std::string_view zshIntegrationFile { "eve-integration" };
 static constexpr std::string_view zshEnvironmentFile { ".zshenv" };
+static constexpr std::string_view bashShell { "bash" };
+static constexpr std::string_view powershellShell { "powershell" };
+static constexpr std::string_view pwshShell { "pwsh" };
 static constexpr char homePrefix { '~' };
 static constexpr std::string_view pathSeparators { "/\\" };
+static constexpr std::string_view powershellEscapedQuote { "''" };
 
 bool ShellIntegration::isShellIntegrated()
 {
@@ -34,8 +38,7 @@ void ShellIntegration::addShellScripts (const jam::File& directory)
 
     if (isShellIntegrated())
     {
-        const auto zshFolder { directory.getChildFile (zshDirectory) };
-        zshFolder.createDirectory();
+        const auto zshFolder { jam::File::getOrCreateDirectory (directory, zshDirectory) };
 
         const auto commandFile { directory.getChildFile (files::shellCommand.toString()) };
         const std::array<std::pair<jam::File, jam::Identifier>, 5> scripts { {
@@ -49,8 +52,10 @@ void ShellIntegration::addShellScripts (const jam::File& directory)
         for (const auto& [script, resourceName] : scripts)
         {
             const BinaryData::Raw resource { resourceName };
-            [[maybe_unused]] const auto written { script.replaceWithData (jam::Span<const uint8_t> { reinterpret_cast<const uint8_t*> (resource.data), static_cast<size_t> (resource.size) }) };
-            EXPECT (written.wasOk());
+            const auto written { script.replaceWithData (jam::Span<const uint8_t> { reinterpret_cast<const uint8_t*> (resource.data), static_cast<size_t> (resource.size) }) };
+
+            if (written.failed())
+                jam::Logger::write (script.getFullPathName(), written.getErrorMessage());
         }
 
         commandFile.setExecutePermission (true);
@@ -76,8 +81,10 @@ jam::File ShellIntegration::getOrCreateCygwinPty (const jam::File& directory)
 
     if (not isOffloaded and cygwinPty.exists())
     {
-        [[maybe_unused]] const auto stamped { stamp.replaceWithText (cygwinPtyHash) };
-        EXPECT (stamped.wasOk());
+        const auto stamped { stamp.replaceWithText (cygwinPtyHash) };
+
+        if (stamped.failed())
+            jam::Logger::write (stamp.getFullPathName(), stamped.getErrorMessage());
     }
 
     return cygwinPty;
@@ -100,6 +107,11 @@ jam::File ShellIntegration::getOrCreateCygwinPty (const char* resourceName, cons
 }
 #endif
 
+jam::String ShellIntegration::getShellKey (std::string_view shell)
+{
+    return jam::File::createFileWithoutCheckingPath (shell).getFileNameWithoutExtension();
+}
+
 jam::HashMap<jam::String, jam::String> ShellIntegration::getShellEnvironment (std::string_view shell, const jam::File& directory)
 {
     static const auto shellEnvironments ([] {
@@ -117,7 +129,7 @@ jam::HashMap<jam::String, jam::String> ShellIntegration::getShellEnvironment (st
                 environment.set ("ZDOTDIR", directory.getChildFile (zshDirectory).getFullPathName());
                 return environment;
             });
-        shellEnvironments.add ("bash",
+        shellEnvironments.add (jam::String { bashShell },
             [] (const jam::String&, const jam::File& directory)
             {
                 jam::HashMap<jam::String, jam::String> environment;
@@ -132,7 +144,7 @@ jam::HashMap<jam::String, jam::String> ShellIntegration::getShellEnvironment (st
 
     if (isShellIntegrated())
     {
-        const auto key { jam::File::createFileWithoutCheckingPath (shell).getFileNameWithoutExtension() };
+        const auto key { getShellKey (shell) };
         auto environment (shellEnvironments.contains (key) ? shellEnvironments.get (key, directory) : jam::HashMap<jam::String, jam::String> {});
 
         environment.set ("CHERE_INVOKING", "1");
@@ -148,16 +160,19 @@ jam::String ShellIntegration::getShellArguments (std::string_view shell, const j
         jam::Function::Map<jam::String, jam::Function::pointerCapacity, jam::String (const jam::File&)> shellArguments;
         const auto getPowershellArguments { [] (const jam::String&, const jam::File& directory)
                                          {
-                                             return "-NoLogo -NoProfile -NoExit -Command \". '" + directory.getChildFile (files::powershellIntegration.toString()).getFullPathName() + "'\"";
+                                             jam::String arguments { "-NoLogo -NoProfile -NoExit -Command \". " };
+                                             jam::String::appendQuoted (arguments, directory.getChildFile (files::powershellIntegration.toString()).getFullPathName(), static_cast<char> (Chars::singleQuote), powershellEscapedQuote);
+                                             arguments += '"';
+                                             return arguments;
                                          } };
 
-        shellArguments.add ("bash", [] (const jam::String&, const jam::File&) { return jam::String { "--posix" }; });
-        shellArguments.add ("powershell", getPowershellArguments);
-        shellArguments.add ("pwsh", getPowershellArguments);
+        shellArguments.add (jam::String { bashShell }, [] (const jam::String&, const jam::File&) { return jam::String { "--posix" }; });
+        shellArguments.add (jam::String { powershellShell }, getPowershellArguments);
+        shellArguments.add (jam::String { pwshShell }, getPowershellArguments);
         return shellArguments;
     }());
 
-    const auto key { jam::File::createFileWithoutCheckingPath (shell).getFileNameWithoutExtension() };
+    const auto key { getShellKey (shell) };
 
     if (isShellIntegrated() and shellArguments.contains (key)) return shellArguments.get (key, directory);
 
@@ -167,7 +182,6 @@ jam::String ShellIntegration::getShellArguments (std::string_view shell, const j
 void ShellIntegration::appendPath (jam::String& output, std::string_view shell, std::string_view path)
 {
     static constexpr std::string_view posixEscapedQuote { "'\\''" };
-    static constexpr std::string_view powershellEscapedQuote { "''" };
 
     static const auto quotedPaths ([] {
         jam::Function::Map<jam::String, jam::Function::pointerCapacity, void (jam::String&, std::string_view)> quotedPaths;
@@ -176,12 +190,12 @@ void ShellIntegration::appendPath (jam::String& output, std::string_view shell, 
                                               jam::String::appendQuoted (output, path, static_cast<char> (Chars::singleQuote), powershellEscapedQuote);
                                           } };
 
-        quotedPaths.add ("powershell", appendPowershellPath);
-        quotedPaths.add ("pwsh", appendPowershellPath);
+        quotedPaths.add (jam::String { powershellShell }, appendPowershellPath);
+        quotedPaths.add (jam::String { pwshShell }, appendPowershellPath);
         return quotedPaths;
     }());
 
-    const auto key { jam::File::createFileWithoutCheckingPath (shell).getFileNameWithoutExtension() };
+    const auto key { getShellKey (shell) };
 
     if (quotedPaths.contains (key)) quotedPaths.get (key, output, path);
     else jam::String::appendQuoted (output, path, static_cast<char> (Chars::singleQuote), posixEscapedQuote);

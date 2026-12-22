@@ -21,7 +21,7 @@ namespace Id
 {
 /*_____________________________________________________________________________*/
 
-/** @brief Product identifier and name-string vocabulary — branding, buttons, view component types, and images — not already carried by jam. */
+/** @brief Product identifier and name-string vocabulary not already carried by jam. */
 
     const jam::Identifier args                  { "args" };
     const jam::Identifier recordCapacity        { "recordCapacity" };

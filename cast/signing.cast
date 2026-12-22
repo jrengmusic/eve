@@ -27,19 +27,3 @@ COMMAND xattr -cr "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}_${CAST_FORMAT}>"
 ```verify
 COMMAND codesign --verify --verbose "$<TARGET_BUNDLE_DIR:${PROJECT_NAME}_${CAST_FORMAT}>"
 ```
-
-```[xml]entitlements
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-:::[banner]:::
-<plist version="1.0">
-<dict>
-:::[list]:::
-</dict>
-</plist>
-```
-
-```entitlement
-<key>:::key:::</key>
-<:::value:::/>
-```

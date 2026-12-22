@@ -2,9 +2,6 @@
 
 ```
 @brief Product layout file names.
-
-Each constant is the literal file name of an embedded layout resource,
-resolved against the binary-data / asset search path at load time.
 ```
 
 +-------------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
@@ -15,8 +12,6 @@ resolved against the binary-data / asset search path at load time.
 | settings layout               | toCamel | SettingsLayout.html                   | toLiteral | Settings dialog layout.                                 |
 +-------------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
 | parameters layout             | toCamel | parameters.md                         | toLiteral | Parameter descriptor tables.                            |
-+-------------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
-| profile report                | toCamel | profile.md                            | toLiteral | Profile report, written on quit by a profile build.     |
 +-------------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+
 | markdown settings directory   | toCamel | JAM_STRINGIFY (CAST_CONFIG_DIRECTORY) |           | User settings directory, relative to home.              |
 +-------------------------------+---------+---------------------------------------+-----------+---------------------------------------------------------+

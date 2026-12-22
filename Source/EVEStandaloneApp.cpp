@@ -52,11 +52,7 @@ void EVEStandaloneApp::initialise (const jam::String&)
 
     processor = jam::createPluginFilterOfType (jam::AudioProcessor::WrapperType::standalone);
 
-    const auto encodedState { settings.getValue (Id::pluginState) };
-    jam::MemoryBlock state;
-    jam::Codec::Base64::applyToBytes (encodedState, {}, [&state] (uint8_t byte) { state.append (&byte, 1); });
-
-    if (state.getSize() > 0)
+    if (jam::MemoryBlock state; state.fromBase64Encoding (jam::Strings::getView (settings.getValue (Id::pluginState))))
         processor->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
 
     processor->prepareToPlay (processor->getSampleRate(), processor->getBlockSize());
@@ -66,9 +62,7 @@ void EVEStandaloneApp::initialise (const jam::String&)
 void EVEStandaloneApp::systemRequestedQuit()
 {
     const auto state (processor->getStateInformation());
-    jam::String encodedState;
-    jam::Codec::Base64::appendEncoded (encodedState, std::string_view { static_cast<const char*> (state.getData()), state.getSize() });
-    settings.setValue (Id::pluginState, encodedState);
+    settings.setValue (Id::pluginState, state.toBase64Encoding());
     [[maybe_unused]] const auto isSaved { settings.saveIfNeeded() };
     EXPECT (isSaved);
     quit();

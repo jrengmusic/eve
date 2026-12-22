@@ -17,53 +17,53 @@
 -->
 <plist version="1.0">
 <dict>
+<key>CFBundleExecutable</key>
+<string>EVE</string>
+<key>CFBundleIdentifier</key>
+<string>${CAST_BUNDLE_ID}</string>
+<key>CFBundleName</key>
+<string>EVE</string>
+<key>CFBundleDisplayName</key>
+<string>EVE</string>
+<key>CFBundlePackageType</key>
+<string>BNDL</string>
+<key>CFBundleSignature</key>
+<string>????</string>
+<key>CFBundleIconFile</key>
+<string>EVE.icns</string>
+<key>CFBundleShortVersionString</key>
+<string>0.0.1</string>
+<key>CFBundleVersion</key>
+<string>0.0.1</string>
+<key>NSHumanReadableCopyright</key>
+<string>(c) 2025 JRENG. All rights reserved.</string>
 <key>NSHighResolutionCapable</key>
-<string>true</string>
-<key>vendor</key>
-<JRENG/>
-<key>productName</key>
-<EVE/>
-<key>factoryFunction</key>
-<JamAudioUnitFactory/>
-<key>manufacturer</key>
-<JRNG/>
-<key>subtype</key>
-<EVE./>
-<key>auType</key>
-<aufx/>
-<key>auVersion</key>
-<1/>
-<key>sandboxSafe</key>
-<false/>
-<key>networkClient</key>
-<true/>
-<key>fileReadWrite</key>
 <true/>
 <key>AudioComponents</key>
 <array>
     <dict>
         <key>name</key>
-        <string> : </string>
+        <string>JRENG: EVE</string>
         <key>description</key>
-        <string></string>
+        <string>EVE</string>
         <key>factoryFunction</key>
-        <string></string>
+        <string>JamAudioUnitFactory</string>
         <key>manufacturer</key>
-        <string></string>
+        <string>JRNG</string>
         <key>subtype</key>
-        <string></string>
+        <string>EVE.</string>
         <key>type</key>
-        <string></string>
+        <string>aufx</string>
         <key>version</key>
-        <integer></integer>
+        <integer>1</integer>
         <key>sandboxSafe</key>
-        </>
+        <false/>
         <key>resourceUsage</key>
         <dict>
             <key>network.client</key>
-            </>
+            <true/>
             <key>temporary-exception.files.all.read-write</key>
-            </>
+            <true/>
         </dict>
     </dict>
 </array>

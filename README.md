@@ -9,7 +9,7 @@ EVE is the fastest modern terminal emulator built with lock free audio architect
 
 A terminal's content should never be destroyed — not by SIGWINCH, not by a window resize. EVE is a terminal whose content survives every resize, and whose surface composes with Finder-grade file navigation.
 
-EVE is a JUCE application, not a terminal. Every widget is a `jam::Component`. The terminal is one Component — the center core — among ours.
+EVE is a JAM application, not a terminal. Every widget is a `jam::Component`. The terminal is one Component — the center core — among ours.
 
 ---
 
@@ -41,7 +41,7 @@ The specification is [SPEC.md](SPEC.md).
 
 ### Terminal
 
-- Runs `$SHELL` (zsh by default) on macOS and PowerShell on Windows, with shell integration for zsh, bash and PowerShell: OSC 7 (working folder) and OSC 133 A, C, D (prompt and command marks). EVE also handles OSC 0 and 2 (title), OSC 8 (hyperlink; a click opens it through `openFile`), OSC 11 (background colour query), OSC 52 (clipboard write), DEC 2026 (synchronized output), XTVERSION and DECRQM. `SPEC.md` has the table.
+- Runs `$SHELL` (else `/bin/zsh`) on macOS and the MSYS2 zsh on Windows. On Windows, when that shell does not open, EVE tries PowerShell, then `cmd.exe`. The `shell` row of `## settings` sets a different shell. The shell integration supports zsh, bash and PowerShell: OSC 7 (working folder) and OSC 133 A, C, D (prompt and command marks). EVE also handles OSC 0 and 2 (title), OSC 8 (hyperlink; a click opens it through `openFile`), OSC 11 (background colour query), OSC 52 (clipboard write), DEC 2026 (synchronized output), XTVERSION and DECRQM. `SPEC.md` has the table.
 - History lines are kept in a record on disk; the `history capacity` row of `## settings` sets how many (10000 by default).
 - Reflow belongs to the view: wrapping follows the view's own width, never the PTY window size.
 - Normal and visual modes with vim keys over the terminal content. The text editor carries its default keys, and a config row overrides a key by its command name.
@@ -62,7 +62,7 @@ Standalone, VST, VST3 and AU, on macOS (Intel and Apple silicon) and Windows. EN
 
 ## How
 
-**Requirements:** a C++17 compiler (Xcode clang on macOS, MSVC on Windows), CMake 4.2 or newer, Ninja, and the JAM framework beside this repository (`../jam`). JUCE 8.0.17 sits at `../../JUCE`; the build patches a cached copy of it.
+**Requirements:** a C++17 compiler (Xcode clang on macOS, MSVC on Windows), CMake 4.2 or newer, Ninja, ccache, Doxygen, CAST, the Vulkan SDK in `../../Vulkan`, and the JAM framework beside this repository (`../jam`).
 
 ```bash
 cast cast/spell.md --debug
@@ -70,11 +70,11 @@ cast cast/spell.md --debug
 
 `project-info.md` is the source of the build metadata; `CMakeLists.txt` is generated from it.
 
-On first launch, EVE writes its app config to `~/.config/end/eve/display.md`: display settings, key bindings, settings, and window chrome. Inside END, EVE reads the theme of END from `~/.config/end/themes/<name>/theme.md` and writes nothing there. In any other host, EVE writes its own theme to `~/.config/end/eve/theme.md`. The theme is the tree of the one `Source/layout/style.css`: the `:root` palette of named colours, the `.appearance` colour ids and font ids (with the 16 ANSI colours plus index 16, which is blank for a transparent background), the `.metrics` rows, the fonts from the `@font-face` rules, and the `.markdown` overrides. A `.DARK` block gives the dark values of its base block. Every key is plain lower-case words. The binary carries the defaults; a valid copy on disk overlays them row by row. A file with an error keeps the defaults and shows the error in EVE's overlay.
+On first launch, EVE writes its app config to `~/.config/end/eve/display.md`: display settings, key bindings, settings, and window chrome. In each host, END included, EVE reads its theme from `~/.config/end/eve/theme.md`, and writes the default there when that file is missing or older. The theme is the tree of the one `Source/layout/style.css`: the `:root` palette of named colours, the `.appearance` colour ids and font ids (with the 16 ANSI colours plus index 16, which is blank for a transparent background), the `.metrics` rows, the fonts from the `@font-face` rules, and the `.markdown` overrides. A `.DARK` block gives the dark values of its base block. Every key is plain lower-case words. The binary carries the defaults; a valid copy on disk overlays them row by row. A file with an error keeps the defaults and shows the error in EVE's overlay.
 
 | Feature | Status |
 |---------|--------|
-| Preview column (images, GIF animation) | In progress |
+| Image preview in the text (images, GIF animation) | In progress |
 | Terminal images taken over from iTerm2, Sixel and Kitty, shown by Preview | In progress |
 | Column lists from `ls`, in OPEN mode; `ctrl+shift+j` and `ctrl+shift+k` move the column list | Done |
 | FuzzyFinder at the prompt: fzf search and Finder browse | In progress |

@@ -26,6 +26,13 @@ void Session::handleAsyncUpdate()
     stdio.applyPendingData ([this] (const char* data, int size)
     {
         const auto numWritten { runtime.write (master, data, static_cast<size_t> (size)) };
+        const auto error { numWritten < 0 ? *runtime.errorNumber() : 0 };
+        const auto isBlocked { error == wouldBlock or error == interruptedCall };
+        const auto isPartial { numWritten >= 0 and numWritten < size };
+
+        if (isBlocked or isPartial)
+            triggerAsyncUpdate();
+
         return static_cast<int> (jam::Utilities::findMaximum (int64_t { 0 }, numWritten));
     });
 
@@ -181,7 +188,7 @@ void Session::setWinsize()
             runtime.ioctl (master, setWindowSize, &winsize);
         }
 
-        if (consumed > 0 and shell > 0)
+        if (consumed > 0)
             runtime.kill (shell, windowChangeSignal);
 
         return consumed;
@@ -193,8 +200,6 @@ void Session::run()
     static constexpr int setNonBlocking { static_cast<int> (0x8004667eu) };
     static constexpr short dataToRead { 1 };
     static constexpr int noTimeout { -1 };
-    static constexpr int wouldBlock { 11 };
-    static constexpr int interruptedCall { 4 };
     static constexpr unsigned int numPolled { 1u };
 
     if (openShell())

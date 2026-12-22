@@ -6,7 +6,7 @@
  *
  * `open()` starts the shell on the platform TTY and waits until the shell closes its output.
  * Each read of the platform TTY lands straight in the record ring, `fixture`, so the record has no staging copy.
- * The `onBytesReady` of the platform TTY ignores its `numSamples` and starts its own update.
+ * The `onBytesReady` of the platform TTY ignores its `numSamples` and calls `handleAsyncUpdate()` at once.
  * After the record is complete, `read()` serves it from the ring. `read()` returns -1 at the end.
  * The TTY ignores input and window size changes.
  */
@@ -24,7 +24,7 @@ public:
      */
     explicit TerminalMemoryTTY (std::unique_ptr<jam::TerminalTTY> platformTTY, int recordCapacity);
 
-    /** @brief Closes the platform TTY, then cancels the pending update that records its bytes. */
+    /** @brief Closes the platform TTY. */
     ~TerminalMemoryTTY() override;
 
     /**
@@ -48,7 +48,7 @@ public:
                std::string_view args, std::string_view workingDirectory,
                const jam::HashMap<jam::String, jam::String>& environment) override;
 
-    /** @brief Closes the platform TTY. */
+    /** @brief Closes the platform TTY and marks the record as not complete. */
     int close() override;
 
     /**

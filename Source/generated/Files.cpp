@@ -21,17 +21,11 @@ namespace files
 {
 /*_____________________________________________________________________________*/
 
-/**
- * @brief Product layout file names.
- *
- * Each constant is the literal file name of an embedded layout resource,
- * resolved against the binary-data / asset search path at load time.
- */
+/** @brief Product layout file names. */
 
     const jam::Identifier viewLayout                 { "default-eve.md" };
     const jam::Identifier settingsLayout             { "SettingsLayout.html" };
     const jam::Identifier parametersLayout           { "parameters.md" };
-    const jam::Identifier profileReport              { "profile.md" };
     const jam::Identifier markdownSettingsDirectory  { JAM_STRINGIFY (CAST_CONFIG_DIRECTORY) };
     const jam::Identifier markdownSettingsFileName   { "eve/display.md" };
     const jam::Identifier standaloneSettingsFileName { "EVE.settings" };

@@ -179,9 +179,6 @@ private:
      */
     bool writePendingData();
 
-    /** @brief Starts the clock with this object as the callback, and asks for a process. */
-    void start();
-
     /**
      * @brief Runs on the tick of the clock.
      *

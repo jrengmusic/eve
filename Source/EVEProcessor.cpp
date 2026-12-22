@@ -19,8 +19,6 @@ EVEProcessor::EVEProcessor()
 
     auto terminal { model.getProperties().getChildWithName (jam::Identifier::toType (Id::terminal)) };
 
-    EXPECT (terminal.isValid());
-
     applyRule (
         Id::size,
         [] (jam::Properties& tree)
@@ -41,7 +39,6 @@ EVEProcessor::EVEProcessor()
         },
         connection);
 
-    model.getProperties().addListener (&connection);
     model.getProperties().addListener (this);
 #if JAM_USING_PROFILER
     processorLayout.reset();
@@ -54,7 +51,6 @@ EVEProcessor::~EVEProcessor()
     processorDelete.emplace (Id::processorDelete);
 #endif
     model.getProperties().removeListener (this);
-    model.getProperties().removeListener (&connection);
 }
 
 jam::String EVEProcessor::getName() const
@@ -151,8 +147,6 @@ jam::MemoryBlock EVEProcessor::getStateInformation() const
     const auto terminalSnapshot (terminalProcessor.getModel().copyState());
     auto terminal { state.getChildWithName (jam::Identifier::toType (Id::terminal)) };
 
-    EXPECT (terminal.isValid());
-
     terminal.copyPropertiesAndChildrenFrom (terminalSnapshot, nullptr);
 
     for (auto* row : document.getTableRows (Id::model))
@@ -182,25 +176,26 @@ void EVEProcessor::setStateInformation (const void* data, int sizeInBytes)
         suspendProcessing (true);
         terminalProcessor.setState (state);
         model.setState (state);
+        layout.setMessage (model, layout.getOrCreateSettings());
+        terminalProcessor.prepare();
         suspendProcessing (false);
     }
 }
 
 void EVEProcessor::propertyChanged (jam::Properties&, const jam::Identifier& property)
 {
-    const jam::Identifier propertyId { property };
 #if JAM_USING_PROFILER
-    if (propertyId == Id::numPrompts)
+    if (property == Id::numPrompts)
         launchPrompt.reset();
 #endif
 
-    if (propertyId == Id::winsize)
+    if (property == Id::winsize)
         terminalProcessor.prepare();
 
     static const std::array hostRows { Id::title, Id::foregroundProcess, Id::cwd,
                                        Id::zoom,  Id::shellExited,       Id::markdownFile };
 
-    if (std::find (hostRows.begin(), hostRows.end(), propertyId) != hostRows.end())
+    if (std::find (hostRows.begin(), hostRows.end(), property) != hostRows.end())
         updateHostDisplay (ChangeDetails { false, true, false, true });
 }
 

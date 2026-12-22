@@ -35,7 +35,7 @@ EVETerminalProcessor::EVETerminalProcessor (jam::AudioProcessor& processorToUse,
 
 EVETerminalProcessor::~EVETerminalProcessor()
 {
-    cancelPendingUpdate();
+    releaseResources();
 }
 
 jam::Model& EVETerminalProcessor::getModel() noexcept
@@ -202,7 +202,7 @@ void EVETerminalProcessor::registerEvents()
             id,
             [this] (const jam::Identifier& key, const char* path, int size)
             {
-                terminalModel.storeValue (terminalTag, key, path, size);
+                terminalModel.storeValue (terminalTag, key, std::string_view { path, static_cast<size_t> (size) });
             });
 
     registerImageEvents();
@@ -231,6 +231,10 @@ void EVETerminalProcessor::registerGridEvents()
                         terminalTag,
                         Id::numGridEvents,
                         terminalModel.getParameters().load<int64_t> (terminalTag, Id::numGridEvents) + 1);
+                }
+                else
+                {
+                    EXPECT_FALSE;
                 }
             });
 }
@@ -536,7 +540,7 @@ jam::TerminalWinsize EVETerminalProcessor::getWinsize() const
 
 void EVETerminalProcessor::prepare()
 {
-    EXPECT (jam::MessageManager::getInstance()->isThisTheMessageThread());
+    EXPECT_MESSAGE_THREAD;
 
     static constexpr double virtualSampleRate { 48000.0 };
 
@@ -548,8 +552,7 @@ void EVETerminalProcessor::prepare()
         {
             const auto vblankMilliseconds { jam::RelativeTime::seconds (
                                                 1.0 / jam::CpuGraphicsEngine::getRefreshRateHz())
-                                                .inSeconds()
-                                            * 1000.0 };
+                                                .to<std::chrono::duration<double, std::milli>>() };
             openTTY (vblankMilliseconds, winsize);
 
             if (tty != nullptr)
@@ -573,15 +576,10 @@ void EVETerminalProcessor::prepare()
 #if JAM_USING_PROFILER
             const jam::Profiler::Zone zone { Id::deviceStart };
 #endif
-            start();
+            device.start (*this);
+            device.requestProcess();
         }
     }
-}
-
-void EVETerminalProcessor::start()
-{
-    device.start (*this);
-    device.requestProcess();
 }
 
 void EVETerminalProcessor::releaseResources()
@@ -615,8 +613,7 @@ void EVETerminalProcessor::audioDeviceAboutToStart (jam::AudioIODevice&)
         terminalProcessor.prepare (virtualBlockSize);
     }
 
-    if (const auto winsize { getWinsize() }; winsize.isValid())
-        prepare (winsize, getHistoryCapacity());
+    prepare (getWinsize(), getHistoryCapacity());
 }
 
 void EVETerminalProcessor::audioDeviceStopped() {}
@@ -628,6 +625,10 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
                                .getParentDirectory()
                                .getParentDirectory()
                                .getChildFile (files::shellIntegrationDirectory.toString()) };
+    ShellIntegration::addShellScripts (directory);
+    jam::String shell {};
+    jam::File startDirectory {};
+    bool isOpen { false };
 
 #if JAM_USING_PROFILER
     const jam::Profiler::Zone zone { Id::ttyOpen };
@@ -637,32 +638,15 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
         const auto profilerTable { getProfilerTable() };
         const auto program { jam::PropertyConvert::toString (profilerTable.getProperty (jam::Identifier::toType (Id::shell))) };
 
-        ShellIntegration::addShellScripts (directory);
         tty = createTTY (program, directory);
-
-        const auto isOpen { tty->open (device.getContext(),
-                                       maximumPeriodMilliseconds,
-                                       winsize.toCellRect(),
-                                       program,
-                                       jam::PropertyConvert::toString (profilerTable.getProperty (jam::Identifier::toType (Id::args))),
-                                       jam::Strings::getView (getManifestFile().getParentDirectory().getFullPathName())) };
-
-        const auto startUrl { jam::URL { getManifestFile().getParentDirectory() }.toString (false) };
-
-        terminalModel.storeValue (terminalTag,
-                          Id::cwd,
-                          startUrl.data(),
-                          static_cast<int> (startUrl.size()));
-        terminalModel.storeValue (terminalTag,
-                          Id::shell,
-                          program.data(),
-                          static_cast<int> (program.size()));
-
-        if (not isOpen)
-        {
-            terminalModel.storeValue (terminalTag, Id::shellExited, 1);
-            tty.reset();
-        }
+        isOpen = tty->open (device.getContext(),
+                            maximumPeriodMilliseconds,
+                            winsize.toCellRect(),
+                            program,
+                            jam::PropertyConvert::toString (profilerTable.getProperty (jam::Identifier::toType (Id::args))),
+                            jam::Strings::getView (getManifestFile().getParentDirectory().getFullPathName()));
+        shell = program;
+        startDirectory = getManifestFile().getParentDirectory();
     }
     else
 #endif
@@ -671,35 +655,28 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
         const auto program { shellTokens.at (0).unquoted() };
         const auto arguments { shellTokens.joinIntoString (
             jam::String::charToString (Chars::space), 1) };
-        ShellIntegration::addShellScripts (directory);
 
         const jam::URL cwd { jam::PropertyConvert::toString (terminalModel.getProperties().getProperty (Id::cwd)) };
-        const auto startDirectory { cwd.isLocalFile() ? cwd.getLocalFile()
-                                                      : ShellIntegration::getStartDirectory() };
-        const auto startUrl { jam::URL { startDirectory }.toString (false) };
-        terminalModel.storeValue (terminalTag,
-                          Id::cwd,
-                          startUrl.data(),
-                          static_cast<int> (startUrl.size()));
+        startDirectory = cwd.isLocalFile() ? cwd.getLocalFile()
+                                           : ShellIntegration::getStartDirectory();
 
-        const auto openShell {
-            [this, maximumPeriodMilliseconds, winsize, &directory, &startDirectory] (
-                std::string_view shell, std::string_view shellArguments) -> bool
+        const auto openShell { [this, maximumPeriodMilliseconds, winsize, &directory, &startDirectory] (
+                                   std::string_view shellProgram, std::string_view shellArguments) -> bool
         {
-            tty = createTTY (shell, directory);
+            tty = createTTY (shellProgram, directory);
 
             return tty->open (device.getContext(),
                               maximumPeriodMilliseconds,
                               winsize.toCellRect(),
-                              shell,
+                              shellProgram,
                               (jam::String { shellArguments } + jam::String::charToString (Chars::space)
-                               + ShellIntegration::getShellArguments (shell, directory))
+                               + ShellIntegration::getShellArguments (shellProgram, directory))
                                   .trim(),
                               jam::Strings::getView (startDirectory.getFullPathName()),
-                              ShellIntegration::getShellEnvironment (shell, directory));
+                              ShellIntegration::getShellEnvironment (shellProgram, directory));
         } };
 
-        const auto isOpen { openShell (program, arguments) };
+        isOpen = openShell (program, arguments);
 #if JAM_WINDOWS
         const std::array<jam::String, 2> fallbackShells { Id::powershellProgram.toString(),
                                                           Id::commandPromptProgram.toString() };
@@ -718,20 +695,19 @@ void EVETerminalProcessor::openTTY (double maximumPeriodMilliseconds, jam::Termi
         const auto runningShell { isFallbackOpen ? *fallbackShell : program };
         const auto missingShell { isFallbackOpen ? program : jam::String {} };
 
-        terminalModel.storeValue (terminalTag,
-                          Id::shell,
-                          runningShell.data(),
-                          static_cast<int> (runningShell.size()));
-        terminalModel.storeValue (terminalTag,
-                          Id::shellNotFound,
-                          missingShell.data(),
-                          static_cast<int> (missingShell.size()));
+        shell = runningShell;
+        isOpen = isOpen or isFallbackOpen;
+        terminalModel.storeValue (terminalTag, Id::shellNotFound, jam::Strings::getView (missingShell));
+    }
 
-        if (not isOpen and not isFallbackOpen)
-        {
-            terminalModel.storeValue (terminalTag, Id::shellExited, 1);
-            tty.reset();
-        }
+    const auto startUrl { jam::URL { startDirectory }.toString (false) };
+    terminalModel.storeValue (terminalTag, Id::cwd, jam::Strings::getView (startUrl));
+    terminalModel.storeValue (terminalTag, Id::shell, jam::Strings::getView (shell));
+
+    if (not isOpen)
+    {
+        terminalModel.storeValue (terminalTag, Id::shellExited, 1);
+        tty.reset();
     }
 }
 
@@ -834,7 +810,7 @@ void EVETerminalProcessor::process() noexcept
 
 void EVETerminalProcessor::clearHistory()
 {
-    EXPECT (jam::MessageManager::getInstance()->isThisTheMessageThread());
+    EXPECT_MESSAGE_THREAD;
 
     device.stop();
     handleUpdateNow();

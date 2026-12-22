@@ -25,6 +25,12 @@
 +-------------------+--------------------------------------------------+
 | @module-path      | ${CMAKE_CURRENT_SOURCE_DIR}/../jam               |
 +-------------------+--------------------------------------------------+
+| @companyCopyright | (c) 2025 JRENG. All rights reserved.             |
++-------------------+--------------------------------------------------+
+| @companyEmail     | info@jrengmusic.com                              |
++-------------------+--------------------------------------------------+
+| @versionNumber    | 0x1                                              |
++-------------------+--------------------------------------------------+
 
 ## root
 
@@ -42,29 +48,23 @@
 Every field is a complete literal; nothing downstream derives, concatenates, or restates a value.
 ```
 
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| name             | type  | value               | format    | description                                      |
-+==================+=======+=====================+===========+==================================================+
-| projectName      | @char | @productName        | toLiteral | Product name.                                    |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| companyName      | @char | @companyName        | toLiteral | Company name.                                    |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| legalCompanyName | @char | @legalCompanyName   | toLiteral | Full legal company name.                         |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| versionString    | @char | @versionString      | toLiteral | Product version string.                          |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| versionNumber    | int   | 0x1                 |           | Product version, hex encoding.                   |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| productWebsite   | @char | @productWebsite     | toLiteral | Product website URL.                             |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| companyEmail     | @char | info@jrengmusic.com | toLiteral | Company contact email.                           |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| presetExtension  | @char | endp                | toLiteral | Preset file extension, without the leading dot.  |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| presetDefault    | @char | INIT                | toLiteral | Default init preset name, without the extension. |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
-| versionHint      | int   | 1                   |           | jam::ParameterID version hint.                   |
-+------------------+-------+---------------------+-----------+--------------------------------------------------+
++------------------+-------+-------------------+-----------+--------------------------------+
+| name             | type  | value             | format    | description                    |
++==================+=======+===================+===========+================================+
+| projectName      | @char | @productName      | toLiteral | Product name.                  |
++------------------+-------+-------------------+-----------+--------------------------------+
+| companyName      | @char | @companyName      | toLiteral | Company name.                  |
++------------------+-------+-------------------+-----------+--------------------------------+
+| legalCompanyName | @char | @legalCompanyName | toLiteral | Full legal company name.       |
++------------------+-------+-------------------+-----------+--------------------------------+
+| versionString    | @char | @versionString    | toLiteral | Product version string.        |
++------------------+-------+-------------------+-----------+--------------------------------+
+| versionNumber    | int   | @versionNumber    |           | Product version, hex encoding. |
++------------------+-------+-------------------+-----------+--------------------------------+
+| productWebsite   | @char | @productWebsite   | toLiteral | Product website URL.           |
++------------------+-------+-------------------+-----------+--------------------------------+
+| companyEmail     | @char | @companyEmail     | toLiteral | Company contact email.         |
++------------------+-------+-------------------+-----------+--------------------------------+
 
 ## cmake
 
@@ -83,12 +83,6 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
 | projectDescription          | EVE Audio Plugin                                  | Project description                         |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
-| companyCopyright            | (c) 2025 @companyName. All rights reserved.       | Company copyright notice                    |
-+-----------------------------+---------------------------------------------------+---------------------------------------------+
-| companyName                 | @companyName                                      | Company name, plain text                    |
-+-----------------------------+---------------------------------------------------+---------------------------------------------+
-| legalCompanyName            | @legalCompanyName                                 | Legal company name, plain text              |
-+-----------------------------+---------------------------------------------------+---------------------------------------------+
 | modulePath                  | @module-path                                      | Module root                                 |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
 | vulkanPath                  | ${CMAKE_CURRENT_SOURCE_DIR}/../../Vulkan          | Vulkan SDK root                             |
@@ -96,6 +90,8 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | moduleInfoFile              | ${CMAKE_CURRENT_SOURCE_DIR}/moduleinfo.json       | VST3 moduleinfo.json path                   |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
 | auPlistFile                 | ${CMAKE_CURRENT_SOURCE_DIR}/AU-Info.plist         | AU Info.plist path                          |
++-----------------------------+---------------------------------------------------+---------------------------------------------+
+| pluginPlistFile             | ${CMAKE_CURRENT_SOURCE_DIR}/Plugin-Info.plist     | VST and VST3 Info.plist path                |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
 | plistFile                   | ${CMAKE_CURRENT_SOURCE_DIR}/Standalone-Info.plist | Standalone Info.plist path                  |
 +-----------------------------+---------------------------------------------------+---------------------------------------------+
@@ -230,17 +226,17 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 
 ## plugin format
 
-+------------+------------+-----------+------------------+------------------------------------+--------------------------------------+-----------+-------------------------+
-| name       | value      | extension | extensionWindows | installDirectory                   | installDirectoryWindows              | installer | description             |
-+============+============+===========+==================+====================================+======================================+===========+=========================+
-| standalone | Standalone | app       | exe              | /Applications                      | $PROGRAMFILES64\JRENG                |           | Standalone application  |
-+------------+------------+-----------+------------------+------------------------------------+--------------------------------------+-----------+-------------------------+
-| vst        | VST        | vst       | dll              | /Library/Audio/Plug-Ins/VST        | $PROGRAMFILES64\Steinberg\VstPlugins | yes       | Steinberg VST2 plugin   |
-+------------+------------+-----------+------------------+------------------------------------+--------------------------------------+-----------+-------------------------+
-| vst3       | VST3       | vst3      | vst3             | /Library/Audio/Plug-Ins/VST3       | $COMMONFILES64\VST3                  | yes       | Steinberg VST3 plugin   |
-+------------+------------+-----------+------------------+------------------------------------+--------------------------------------+-----------+-------------------------+
-| au         | AU         | component |                  | /Library/Audio/Plug-Ins/Components |                                      | yes       | Apple Audio Unit plugin |
-+------------+------------+-----------+------------------+------------------------------------+--------------------------------------+-----------+-------------------------+
++------------+------------+------------------------------------+--------------------------------------+-----------+-------------------------+
+| name       | value      | installDirectory                   | installDirectoryWindows              | installer | description             |
++============+============+====================================+======================================+===========+=========================+
+| standalone | Standalone | /Applications                      | $PROGRAMFILES64\JRENG                |           | Standalone application  |
++------------+------------+------------------------------------+--------------------------------------+-----------+-------------------------+
+| vst        | VST        | /Library/Audio/Plug-Ins/VST        | $PROGRAMFILES64\Steinberg\VstPlugins | yes       | Steinberg VST2 plugin   |
++------------+------------+------------------------------------+--------------------------------------+-----------+-------------------------+
+| vst3       | VST3       | /Library/Audio/Plug-Ins/VST3       | $COMMONFILES64\VST3                  | yes       | Steinberg VST3 plugin   |
++------------+------------+------------------------------------+--------------------------------------+-----------+-------------------------+
+| au         | AU         | /Library/Audio/Plug-Ins/Components |                                      | yes       | Apple Audio Unit plugin |
++------------+------------+------------------------------------+--------------------------------------+-----------+-------------------------+
 
 ## pack
 
@@ -378,19 +374,11 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +=================================+===============================================================+=============================================+
 | jamUsingOversampling            | JAM_USING_OVERSAMPLING=0                                      | JAM oversampling feature                    |
 +---------------------------------+---------------------------------------------------------------+---------------------------------------------+
-| jamUsingMultiOrientation        | JAM_USING_MULTI_ORIENTATION=0                                 | JAM portrait/landscape orientation          |
-+---------------------------------+---------------------------------------------------------------+---------------------------------------------+
-| jamVulkanRuntimeShaderCompiler  | JAM_VULKAN_RUNTIME_SHADER_COMPILER=0                          | JAM runtime SPIR-V shader compilation       |
-+---------------------------------+---------------------------------------------------------------+---------------------------------------------+
 | jamUseCustomPluginStandaloneApp | JAM_USE_CUSTOM_PLUGIN_STANDALONE_APP=1                        | Custom JAM standalone app entry point       |
 +---------------------------------+---------------------------------------------------------------+---------------------------------------------+
 | vmaVulkanVersion                | VMA_VULKAN_VERSION=1002000                                    | Vulkan version for Vulkan Memory Allocator  |
 +---------------------------------+---------------------------------------------------------------+---------------------------------------------+
-| debug                           | `$<$<CONFIG:Debug>:DEBUG=1>`                                  | Debug configuration                         |
-+---------------------------------+---------------------------------------------------------------+---------------------------------------------+
 | configDirectory                 | `CAST_CONFIG_DIRECTORY=.config/$<IF:$<CONFIG:Debug>,dev,end>` | Config root relative to home, by build type |
-+---------------------------------+---------------------------------------------------------------+---------------------------------------------+
-| win32LeanAndMean                | `$<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN=1>`             | Exclude rarely used Windows headers         |
 +---------------------------------+---------------------------------------------------------------+---------------------------------------------+
 | crtSecureNoWarnings             | `$<$<PLATFORM_ID:Windows>:_CRT_SECURE_NO_WARNINGS=1>`         | C runtime deprecation warnings off          |
 +---------------------------------+---------------------------------------------------------------+---------------------------------------------+
@@ -422,8 +410,6 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-----------+----------------------------------------------------------+-----------------------------------------------------------+
 | css       | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.css`        | View stylesheets                                          |
 +-----------+----------------------------------------------------------+-----------------------------------------------------------+
-| xml       | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.xml`        | Default settings XML                                      |
-+-----------+----------------------------------------------------------+-----------------------------------------------------------+
 | html      | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.html`       | Settings HTML layout                                      |
 +-----------+----------------------------------------------------------+-----------------------------------------------------------+
 | svg       | `${CMAKE_CURRENT_SOURCE_DIR}/Source/layout/*.svg`        | View layout graphics SVG                                  |
@@ -446,12 +432,6 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | ----------------------------------------------------- |
 | ${CMAKE_CURRENT_SOURCE_DIR}/Source/icons/end-icon.png |
 
-## shader binary
-
-| value                    |
-| ------------------------ |
-| ${CAST_SHADER_SPV_FILES} |
-
 ## app binary
 
 | value                    |
@@ -466,8 +446,9 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | productName        | @productName      |
 | vendor             | @companyName      |
 | url                | @productWebsite   |
+| email              | @companyEmail     |
 | version            | @versionString    |
-| bundleIdentifier   | @bundleIdentifier |
+| versionNumber      | @versionNumber    |
 | pluginId           | @bundleIdentifier |
 | vst3ClassId        | @vst3ClassId      |
 | category           | @category         |
@@ -487,6 +468,7 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | productName | @productName    |
 | vendor      | @companyName    |
 | url         | @productWebsite |
+| email       | @companyEmail   |
 | version     | @versionString  |
 | classId     | @vst3ClassId    |
 | category    | @category       |
@@ -495,13 +477,14 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 
 ## version resource
 
-| key             | value          |
-| --------------- | -------------- |
-| CompanyName     | @companyName   |
-| FileDescription | @productName   |
-| FileVersion     | @versionString |
-| ProductName     | @productName   |
-| ProductVersion  | @versionString |
+| key             | value             |
+| --------------- | ----------------- |
+| CompanyName     | @companyName      |
+| LegalCopyright  | @companyCopyright |
+| FileDescription | @productName      |
+| FileVersion     | @versionString    |
+| ProductName     | @productName      |
+| ProductVersion  | @versionString    |
 
 ## au components
 
@@ -523,12 +506,15 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | key                        | type   | value             | description            |
 | -------------------------- | ------ | ----------------- | ---------------------- |
 | CFBundleExecutable         | string | @productName      | Executable name        |
-| CFBundleIdentifier         | string | @bundleIdentifier | Bundle identifier      |
+| CFBundleIdentifier         | string | ${CAST_BUNDLE_ID} | Bundle identifier      |
 | CFBundleName               | string | @productName      | Bundle name            |
+| CFBundleDisplayName        | string | @productName      | Bundle display name    |
 | CFBundlePackageType        | string | BNDL              | Bundle package type    |
 | CFBundleSignature          | string | ????              | Bundle signature       |
+| CFBundleIconFile           | string | EVE.icns          | Bundle icon file       |
 | CFBundleShortVersionString | string | @versionString    | Short version string   |
 | CFBundleVersion            | string | @versionString    | Build version string   |
+| NSHumanReadableCopyright   | string | @companyCopyright | Copyright notice       |
 | NSHighResolutionCapable    | bool   | true              | Retina display support |
 
 ## standalone property list
@@ -536,13 +522,15 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 | key                        | type   | value             | description            |
 | -------------------------- | ------ | ----------------- | ---------------------- |
 | CFBundleExecutable         | string | @productName      | Executable name        |
-| CFBundleIdentifier         | string | @bundleIdentifier | Bundle identifier      |
+| CFBundleIdentifier         | string | ${CAST_BUNDLE_ID} | Bundle identifier      |
 | CFBundleName               | string | @productName      | Bundle name            |
+| CFBundleDisplayName        | string | @productName      | Bundle display name    |
 | CFBundlePackageType        | string | APPL              | Bundle package type    |
 | CFBundleSignature          | string | ????              | Bundle signature       |
 | CFBundleIconFile           | string | EVE.icns          | Bundle icon file       |
 | CFBundleShortVersionString | string | @versionString    | Short version string   |
 | CFBundleVersion            | string | @versionString    | Build version string   |
+| NSHumanReadableCopyright   | string | @companyCopyright | Copyright notice       |
 | NSHighResolutionCapable    | bool   | true              | Retina display support |
 
 ## plugin target

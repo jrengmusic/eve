@@ -38,9 +38,6 @@ namespace ProjectInfo
     static constexpr int               versionNumber    { 0x1                                                };///< Product version, hex encoding.
     static constexpr const char* const productWebsite   { "https://jrengmusic.com"                           };///< Product website URL.
     static constexpr const char* const companyEmail     { "info@jrengmusic.com"                              };///< Company contact email.
-    static constexpr const char* const presetExtension  { "endp"                                             };///< Preset file extension, without the leading dot.
-    static constexpr const char* const presetDefault    { "INIT"                                             };///< Default init preset name, without the extension.
-    static constexpr int               versionHint      { 1                                                  };///< jam::ParameterID version hint.
 
 /**______________________________END OF NAMESPACE______________________________*/
 }// namespace ProjectInfo

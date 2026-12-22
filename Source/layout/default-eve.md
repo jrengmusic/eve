@@ -37,62 +37,82 @@ Editor scaling, initial window size and zoom step.
 ## keys
 
 Key bindings. Format: "modifier+key", for example "cmd+=". Modifiers: cmd, ctrl, alt, shift. A row
-here replaces the default row of its command name. An empty mode applies in every mode. A value of
-one or two characters is matched by text character and is case-sensitive; a two-character value is
-a sequence (gg). A key description such as ctrl+u or escape names a non-printing key. The prefix
-key (\`) enters the prefix layer, and ] there enters normal mode; press \` twice to send it to the
-shell. sequence timeout (ms) ends a sequence or a layer. Under END, END owns the prefix layer and
-normal mode. In terminal mode every other key goes to the shell.
+here replaces the default row of its command name in the same mode and layer. An empty mode applies
+in every mode. A value of one or two characters is matched by text character and is case-sensitive;
+a two-character value is a sequence (gg). A key description such as ctrl+u or escape names a
+non-printing key. The prefix key (\`) enters the prefix layer. A row with the layer prefix works
+after the prefix key. Press \` twice to send it to the shell. sequence timeout (ms) ends a sequence
+or a layer. Under END, END owns the prefix layer. In terminal mode paste (cmd+v, or ctrl+shift+v on
+Windows) and newline (shift+return) also stay in EVE. Every other key goes to the shell.
 
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| key              | type   | value                   | mode               | description                       |
-+==================+========+=========================+====================+===================================+
-| dismiss          | string | cmd+w                   | panel finder fuzzy | Close the panel.                  |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| finder           | string | ctrl+f                  | terminal           | Open the finder at the prompt.    |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| tree down        | string | j "cursor down"         | finder             | Move down in the focused pane.    |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| tree up          | string | k "cursor up"           | finder             | Move up in the focused pane.      |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| pane left        | string | h "cursor left"         | finder             | Focus the left pane.              |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| pane right       | string | l "cursor right"        | finder             | Focus the right pane.             |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| search           | string | i                       | finder             | Type in the search bar.           |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| browse           | string | return                  | finder             | Go into the folder, or up from    |
-|                  |        |                         |                    | `../`; open a file.               |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| open file        | string | shift+return            | finder             | cd to the folder, or open the     |
-|                  |        |                         |                    | file.                             |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| cancel           | string | escape                  | fuzzy              | Leave the search bar; in the      |
-|                  |        |                         |                    | opening mode, close the finder.   |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| toggle           | string | tab                     | finder fuzzy       | Mark the row, then move down.     |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| fuzzy down       | string | ctrl+j "cursor down"    | fuzzy              | Move down in the list.            |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| fuzzy up         | string | ctrl+k "cursor up"      | fuzzy              | Move up in the list.              |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| fuzzy open       | string | return                  | fuzzy              | Accept the row.                   |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| previous history | string | ctrl+p                  | fuzzy              | Show the previous query.          |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| next history     | string | ctrl+n                  | fuzzy              | Show the next query.              |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| zoom in          | string | cmd+=                   |                    | Zoom the editor in.               |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| zoom out         | string | cmd+-                   |                    | Zoom the editor out.              |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| zoom reset       | string | cmd+0                   |                    | Reset the editor zoom.            |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| settings         | string | cmd+,                   |                    | Open the settings.                |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
-| sequence timeout | int    | 1000                    |                    | Time in ms to wait for the next   |
-|                  |        |                         |                    | key of a sequence or a layer.     |
-+------------------+--------+-------------------------+--------------------+-----------------------------------+
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| key              | type   | value                   | mode               | layer  | description                       |
++==================+========+=========================+====================+========+===================================+
+| dismiss          | string | cmd+w                   | panel              |        | Close the panel.                  |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| finder           | string | ctrl+f                  | terminal           |        | Open the finder at the prompt.    |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| tree down        | string | j "cursor down"         | finder             |        | Move down in the focused pane.    |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| tree up          | string | k "cursor up"           | finder             |        | Move up in the focused pane.      |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| pane left        | string | h "cursor left"         | finder             |        | Focus the left pane.              |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| pane right       | string | l "cursor right"        | finder             |        | Focus the right pane.             |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| search           | string | i                       | finder             |        | Type in the search bar.           |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| browse           | string | return                  | finder             |        | Go into the folder, or up from    |
+|                  |        |                         |                    |        | `../`; open a file.               |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| open file        | string | shift+return            | finder             |        | cd to the folder, or open the     |
+|                  |        |                         |                    |        | file.                             |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| cancel           | string | escape                  | finder fuzzy       |        | Leave the search bar; in the      |
+|                  |        |                         |                    |        | list, close the finder.           |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| toggle           | string | tab                     | finder fuzzy       |        | Mark the row, then move down.     |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| fuzzy down       | string | ctrl+j "cursor down"    | fuzzy              |        | Move down in the list.            |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| fuzzy up         | string | ctrl+k "cursor up"      | fuzzy              |        | Move up in the list.              |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| fuzzy open       | string | return                  | fuzzy              |        | Accept the row.                   |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| previous history | string | ctrl+p                  | fuzzy              |        | Show the previous query.          |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| next history     | string | ctrl+n                  | fuzzy              |        | Show the next query.              |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| zoom in          | string | cmd+=                   |                    |        | Zoom the editor in.               |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| zoom out         | string | cmd+-                   |                    |        | Zoom the editor out.              |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| zoom reset       | string | cmd+0                   |                    |        | Reset the editor zoom.            |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| settings         | string | cmd+,                   |                    |        | Open the settings.                |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| prefix           | string | \`                      | terminal           |        | Enter the prefix layer. Press it  |
+|                  |        |                         |                    |        | twice to send it to the shell.    |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| normal           | string | escape                  | terminal           | prefix | Enter normal mode.                |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| visual character | string | v                       | terminal           | prefix | Enter visual mode.                |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| visual line      | string | V                       | terminal           | prefix | Enter visual line mode.           |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| visual block     | string | ctrl+v                  | terminal           | prefix | Enter visual block mode.          |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| open             | string | o                       | terminal           | prefix | Enter open mode.                  |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| list down        | string | ctrl+shift+j            | open               |        | Go to the newer column list.      |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| list up          | string | ctrl+shift+k            | open               |        | Go to the older column list.      |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| default mode     | string | escape                  | open               |        | Leave open mode.                  |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
+| sequence timeout | int    | 1000                    |                    |        | Time in ms to wait for the next   |
+|                  |        |                         |                    |        | key of a sequence or a layer.     |
++------------------+--------+-------------------------+--------------------+--------+-----------------------------------+
 
 ## open with
 

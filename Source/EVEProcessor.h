@@ -51,14 +51,6 @@ public:
     /** @brief Returns `true`, because process() takes both sample types. */
     bool supportsDoublePrecisionProcessing() const noexcept override;
 
-    /**
-     * @brief Passes the input through, and clears each output channel that has no input. It runs on the audio thread.
-     * @tparam SampleType `float` or `double`.
-     * @param buffer Audio of the block.
-     */
-    template<typename SampleType>
-    void process (jam::AudioBuffer<SampleType>& buffer);
-
     /** @brief Runs process() on a `float` block. The MIDI messages are not used. */
     void processBlock (jam::AudioBuffer<float>&, jam::MidiBuffer&) override;
     /** @brief Runs process() on a `double` block. The MIDI messages are not used. */
@@ -92,7 +84,8 @@ public:
      *
      * Bytes that do not form a valid tree leave the state unchanged.
      * A valid tree suspends the audio processing. The terminal chain then takes the values of the `terminal` child through
-     * `EVETerminalProcessor::setState()`, and the model takes the tree. The audio processing then resumes.
+     * `EVETerminalProcessor::setState()`, and the model takes the tree. The message row then takes the current message of
+     * the config files, because the message in the tree can be old. The audio processing then resumes.
      *
      * @param data         Bytes that `getStateInformation` wrote.
      * @param sizeInBytes  Number of bytes.
@@ -106,6 +99,14 @@ public:
     jam::AudioProcessorParameter* getBypassParameter() const noexcept override;
 
 private:
+    /**
+     * @brief Passes the input through, and clears each output channel that has no input. It runs on the audio thread.
+     * @tparam SampleType `float` or `double`.
+     * @param buffer Audio of the block.
+     */
+    template<typename SampleType>
+    void process (jam::AudioBuffer<SampleType>& buffer);
+
     /** @brief Returns a new `EVEView` on the model and the layout. The caller owns it. */
     std::unique_ptr<jam::AudioProcessorEditor> createEditor() override;
 

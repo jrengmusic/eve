@@ -4,14 +4,10 @@ cmake_minimum_required(VERSION :::minimumVersion:::)
 set(CMAKE_CXX_STANDARD :::cxxStandard:::)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_OBJCXX_STANDARD :::cxxStandard:::)
-set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
-set(CMAKE_OBJCXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE INTERNAL "")
 
 cmake_host_system_information(RESULT CAST_TOTAL_MEMORY QUERY TOTAL_PHYSICAL_MEMORY)
 cmake_host_system_information(RESULT CAST_LOGICAL_CORES QUERY NUMBER_OF_LOGICAL_CORES)
-cmake_host_system_information(RESULT CAST_HOST_PROCESSOR QUERY OS_PLATFORM)
 math(EXPR CAST_COMPILE_JOBS "${CAST_TOTAL_MEMORY} / :::compileJobMemory:::")
 
 if(CAST_COMPILE_JOBS GREATER CAST_LOGICAL_CORES)
@@ -22,23 +18,14 @@ set_property(GLOBAL PROPERTY JOB_POOLS compile=${CAST_COMPILE_JOBS})
 set(CMAKE_JOB_POOL_COMPILE compile)
 set(CMAKE_JOB_POOL_PRECOMPILE_HEADER compile)
 
-set(CMAKE_OSX_DEPLOYMENT_TARGET :::deploymentTarget::: CACHE STRING "macOS deployment target")
-
-if(APPLE)
-    set(CMAKE_OSX_ARCHITECTURES ":::architecture:::" CACHE STRING "macOS architectures")
-elseif(WIN32)
-    set(CMAKE_MSVC_RUNTIME_LIBRARY :::msvcRuntime:::)
-endif()
+set(CMAKE_MSVC_RUNTIME_LIBRARY :::msvcRuntime:::)
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 
 project(:::targetName:::
     VERSION :::versionString:::
     LANGUAGES C CXX
     DESCRIPTION ":::projectDescription:::"
 )
-
-if(APPLE)
-    enable_language(OBJC OBJCXX)
-endif()
 
 find_program(CAST_CCACHE ccache NO_CACHE REQUIRED)
 get_property(CAST_LANGUAGES GLOBAL PROPERTY ENABLED_LANGUAGES)
@@ -47,63 +34,38 @@ foreach(CAST_LANGUAGE ${CAST_LANGUAGES})
     set(CMAKE_${CAST_LANGUAGE}_COMPILER_LAUNCHER "${CAST_CCACHE}")
 endforeach()
 
-execute_process(
-    COMMAND git rev-parse --short HEAD
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    OUTPUT_VARIABLE CAST_COMMIT_HASH
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
 message(STATUS "CAST: configuring ${PROJECT_NAME} ${PROJECT_VERSION}")
 
 set(CMAKE_C_FLAGS_RELEASE "")
 set(CMAKE_CXX_FLAGS_RELEASE "")
 set(CMAKE_C_FLAGS_DEBUG "")
 set(CMAKE_CXX_FLAGS_DEBUG "")
-if(APPLE)
-    set(CMAKE_OBJC_FLAGS_RELEASE "")
-    set(CMAKE_OBJCXX_FLAGS_RELEASE "")
-    set(CMAKE_OBJC_FLAGS_DEBUG "")
-    set(CMAKE_OBJCXX_FLAGS_DEBUG "")
-endif()
 
-if(APPLE)
-    set(CAST_RELEASE_COMPILE_FLAGS
+if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    set(CAST_COMPILE_FLAGS
 :::[list]:::
     )
-    set(CAST_RELEASE_LINK_FLAGS
+    set(CAST_RELEASE_COMPILE_FLAGS
 :::[list]:::
     )
     set(CAST_DEBUG_COMPILE_FLAGS
 :::[list]:::
     )
-elseif(WIN32)
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-        set(CAST_RELEASE_COMPILE_FLAGS
+else()
+    set(CAST_COMPILE_FLAGS
 :::[list]:::
-        )
-        set(CAST_RELEASE_LINK_FLAGS
+    )
+    set(CAST_RELEASE_COMPILE_FLAGS
 :::[list]:::
-        )
-        set(CAST_DEBUG_COMPILE_FLAGS
+    )
+    set(CAST_DEBUG_COMPILE_FLAGS
 :::[list]:::
-        )
-    else()
-        set(CAST_RELEASE_COMPILE_FLAGS
-:::[list]:::
-        )
-        list(REMOVE_ITEM CAST_RELEASE_COMPILE_FLAGS "-O3")
-        list(APPEND CAST_RELEASE_COMPILE_FLAGS "/clang:-O3")
-        set(CAST_RELEASE_LINK_FLAGS
-:::[list]:::
-        )
-        set(CAST_DEBUG_COMPILE_FLAGS
-:::[list]:::
-        )
-        list(REMOVE_ITEM CAST_DEBUG_COMPILE_FLAGS "-O0" "-g")
-        list(APPEND CAST_DEBUG_COMPILE_FLAGS "/Z7")
-    endif()
+    )
 endif()
+
+set(CAST_RELEASE_LINK_FLAGS
+:::[list]:::
+)
 
 set(CAST_MODULE_PATH ":::modulePath:::")
 
@@ -115,7 +77,7 @@ find_package(Threads REQUIRED)
 
 :::module-libraries:::
 
-message(STATUS "CAST: user modules added from :::modulePath:::")
+message(STATUS "CAST: modules added from :::modulePath:::")
 
 :::console-app:::
 
@@ -126,7 +88,6 @@ file(GLOB_RECURSE CAST_SOURCE_FILES CONFIGURE_DEPENDS
 target_sources(${PROJECT_NAME} PRIVATE ${CAST_SOURCE_FILES})
 
 target_compile_definitions(${PROJECT_NAME} PUBLIC
-    CAST_COMMIT="${CAST_COMMIT_HASH}"
 :::[list]:::
 )
 
@@ -144,6 +105,7 @@ target_link_libraries(${PROJECT_NAME}
 :::[list]:::
 
 target_compile_options(${PROJECT_NAME} PRIVATE
+    ${CAST_COMPILE_FLAGS}
     $<$<CONFIG:Release>:${CAST_RELEASE_COMPILE_FLAGS}>
     $<$<CONFIG:Debug>:${CAST_DEBUG_COMPILE_FLAGS}>
 )
@@ -197,12 +159,12 @@ message(STATUS "━━━━━━━━━━━━━━━━━━━━━�
 :::value:::
 ```
 
-```mac
-:::mac:::
+```msvc
+:::msvc:::
 ```
 
-```win
-:::win:::
+```clang
+:::clang:::
 ```
 
 ```link
@@ -214,9 +176,5 @@ message(STATUS "━━━━━━━━━━━━━━━━━━━━━�
 ```
 
 ```pack-value
-if(APPLE)
-    set(CAST_PACK_:::name::: ":::mac:::")
-elseif(WIN32)
-    set(CAST_PACK_:::name::: ":::win:::")
-endif()
+set(CAST_PACK_:::name::: ":::value:::")
 ```
