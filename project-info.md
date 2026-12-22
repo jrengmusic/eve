@@ -418,8 +418,9 @@ Every field is a complete literal; nothing downstream derives, concatenates, or 
 +-----------+----------------------------------------------------------+-----------------------------------------------------------+
 | jamSvg    | `${CMAKE_CURRENT_SOURCE_DIR}/../jam/resources/svg/*.svg` | Shared JAM SVG icons                                      |
 +-----------+----------------------------------------------------------+-----------------------------------------------------------+
-| symbols   | `${CMAKE_CURRENT_SOURCE_DIR}/Source/fonts/*.ttf`         | Bundled Display, DisplayMono, DisplaySerif,               |
-|           |                                                          | DisplaySerifMono, Nerd Font and Noto faces                |
+| symbols   | `${CMAKE_CURRENT_SOURCE_DIR}/Source/fonts/*.ttf`         | Bundled Display, DisplayMono, DisplaySans,                |
+|           |                                                          | DisplaySansMono, DisplaySerif, DisplaySerifMono, Nerd     |
+|           |                                                          | Font and Noto faces                                       |
 +-----------+----------------------------------------------------------+-----------------------------------------------------------+
 | shell     | `${CMAKE_CURRENT_SOURCE_DIR}/Source/shell/*`             | Shell integration hook scripts                            |
 +-----------+----------------------------------------------------------+-----------------------------------------------------------+

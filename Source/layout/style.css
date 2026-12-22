@@ -148,7 +148,7 @@
     --Markdown--boldFontId: var(--textSemibold);
     --Markdown--italicFontId: var(--textItalic);
     --Markdown--boldItalicFontId: var(--textBoldItalic);
-    --Markdown--codeFontId: var(--mono);
+    --Markdown--codeFontId: var(--textMono);
     --Markdown--heading1FontId: var(--textBold);
     --Markdown--heading2FontId: var(--textSemibold);
     --Markdown--heading3FontId: var(--textSemibold);
@@ -1570,55 +1570,55 @@
 
 @font-face {
     font-family: "--text";
-    src: url(fonts/DisplaySerifBook.ttf);
+    src: url(fonts/DisplaySansBook.ttf);
     --height: 16;
     --kerning: 0;
 }
 
 @font-face {
     font-family: "--textBold";
-    src: url(fonts/DisplaySerifBold.ttf);
+    src: url(fonts/DisplaySansBold.ttf);
     --height: 16;
     --kerning: 0;
 }
 
 @font-face {
     font-family: "--textSemibold";
-    src: url(fonts/DisplaySerifMedium.ttf);
+    src: url(fonts/DisplaySansMedium.ttf);
     --height: 16;
     --kerning: 0;
 }
 
 @font-face {
     font-family: "--textItalic";
-    src: url(fonts/DisplaySerifBook.ttf);
+    src: url(fonts/DisplaySansBook.ttf);
     --height: 16;
     --kerning: 0;
 }
 @font-face {
     font-family: "--textBoldItalic";
-    src: url(fonts/DisplaySerifBold.ttf);
+    src: url(fonts/DisplaySansBold.ttf);
     --height: 16;
     --kerning: 0;
 }
 
 @font-face {
     font-family: "--textMono";
-    src: url(fonts/DisplaySerifMonoBook.ttf);
+    src: url(fonts/DisplaySansMonoBook.ttf);
     --height: 16;
     --kerning: 0;
 }
 
 @font-face {
     font-family: "--textMonoSemibold";
-    src: url(fonts/DisplaySerifMonoMedium.ttf);
+    src: url(fonts/DisplaySansMonoMedium.ttf);
     --height: 16;
     --kerning: 0;
 }
 
 @font-face {
     font-family: "--textMonoBold";
-    src: url(fonts/DisplaySerifMonoBold.ttf);
+    src: url(fonts/DisplaySansMonoBold.ttf);
     --height: 16;
     --kerning: 0;
 }

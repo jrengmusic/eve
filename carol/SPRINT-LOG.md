@@ -36,6 +36,83 @@
 
 ## SPRINT HISTORY
 
+## Sprint: Winsize on the Alternate Screen, Display Sans, Off-Thread Markdown Load, Third Audit, and Doxygen Pass ✅
+
+**Date:** 2026-12-23
+**Duration:** one session, from 2026-12-22 to 2026-12-23. The start time is not recorded.
+**Scope (ARCHITECT):**
+- *"[1] The MoltenVK endFrame crash on vim exit is not traced. The restored fence wait can be its fix. fix this [2] i think there's wrong logic on winsize when switching from alternate screen to normal."*
+- *"ensure Display family we're using are the latest, get from dev/fonts/ - swap font for markdown default to Diplay sans - fix this: there's a noticeable lag rendering markdown especially with large loc. ~500ms-1s until fully rendered"*
+- *"[] /audit [] fix audit findings, design by /contract [] build hygiene [] comprehensive doxygen pass, but not with housekeeper. i want YOU, CONDUCTOR to do it. [...] [] update PLAN/TODO jam-clean-room-juce [] /log commit and push"*
+
+### Agents Participated
+- CONDUCTOR: the briefs, the read of each Engineer change and of each finding, 1 to 2 line fixes, the root documents, the JAM plan and tracker, all doxygen blocks, this log.
+- Engineer: the winsize change, `DocumentLoader`, the font files and the font rows, and the audit fixes in two groups (loader; view).
+- Auditor: three slices of the `/audit` (loader and preview; view and winsize; fonts and documents). The first run stopped, because each call to the `ling` MCP server got no answer. The second run used reads and `saw` only.
+- Housekeeper (`caroline --mcp`): git evidence and the commits.
+- Instrumentalist (`caroline --mcp`): the Debug builds.
+
+### Files Modified (31 total)
+eve (14):
+- `Source/EVEView.{h,cpp}`: `documentLoader` loads the `markdownFile` row. `addMarkdown` shows the finished load. `clearEphemerals` holds the one order of removal of the components and their styles. `invokeSink` tests the sink one time.
+- `Source/layout/style.css`: the `--text*` and `--textMono*` faces are Display Sans and Display Sans Mono. `--Markdown--codeFontId` names `--textMono`.
+- `Source/fonts/DisplaySans{Book,Medium,Bold}.ttf`, `Source/fonts/DisplaySansMono{Book,Medium,Bold}.ttf`: new.
+- `project-info.md`, `CMakeLists.txt` (generated), `SPEC.md`, `CLAUDE.md`: the text agrees with the code.
+- `carol/SPRINT-LOG.md`.
+
+jam (17):
+- `jam_markdown_graphics/document/jam_DocumentLoader.{h,cpp}` (new), `jam_markdown_graphics/jam_markdown_graphics.{h,cpp}`: one object reads and parses a file on a worker thread, for the finder preview and for the markdown panel.
+- `jam_markdown_graphics/component/jam_FilePreviewComponent.{h,cpp}`: the component no longer reads files.
+- `jam_finder/finder/jam_PreviewPane.{h,cpp}`: the pane uses `DocumentLoader` in place of its own jobs.
+- `jam_markdown/document/jam_MarkdownDocument.{h,cpp}`: `getDocuments` returns the documents with the validation result, and stops between two slices when its caller exits.
+- `jam_core/threads/jam_ThreadPoolJobs.h`: a finished job does not hold back a waiting job.
+- `jam_gui_basics/widgets/jam_TextEditor.{h,cpp}`: the alternate screen does not change the winsize. The winsize takes its width from the terminal area.
+- `jam_gui_basics/layout/jam_Viewport.cpp`: `getWheelAxisDelta`.
+- `PLAN-jam-clean-room-juce.md`, `TODO-jam-clean-room-juce.md`, `modules.md`: state of Stage 8, and the module row.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+- [x] The Debug build after the last code change has 0 errors and 0 warnings. The four formats linked (Standalone, VST, VST3, AU).
+- [x] The doxygen target of JAM and EVE prints no warning.
+- [ ] No Release build ran. CONDUCTOR did not run EVE after these changes, and did not measure the markdown lag again.
+
+### Problems Solved
+- **MoltenVK `endFrame` crash on a vim exit** (item 3 of the last entry). The cause was an open command encoder without a render pass: the geometry cache ended the pass and did not always start it again. `jam` `0e07d4861` already holds the correction (`jam_VulkanGeometryCache.h`, the pass always resumes). The proof is a read of the MoltenVK 1.4.1 source against the stack of ARCHITECT. The crash was not made again at runtime.
+- **Winsize on the alternate screen.** The event of `Id::alternateScreen` wrote a new winsize, because the width depended on the visible scroll bar. Each entry and each exit of a TUI program thus sent a resize to the program and to the shell. The scroll bar now always takes its width, and the event writes no winsize.
+- **Display fonts.** All bundled faces are equal to the latest builds in `dev/display-fonts`. `dev/fonts` holds older files.
+- **Markdown font.** The default is Display Sans, and Display Sans Mono for code. The Display Serif faces stay in the bundle for a theme on disk.
+- **Lag of a long markdown file.** The view read and parsed the whole file on the message thread. `DocumentLoader` does it on a worker thread. The old view stays until the documents arrive, and the editor lays out 32 lines in each message.
+- **Third `/audit`.** 21 findings, all resolved:
+  - `ThreadPoolJobs`: when the message thread removed a finished job before its worker returned, the next job never started. The preview or the panel then loaded nothing until its owner closed.
+  - A replaced or closed load now stops between two slices. An invalid text is parsed one time, not two times.
+  - The worker has a stack of 8 MiB, because the markdown parser calls itself for each nested block.
+  - A cut preview ends at a complete line, so a cut character or a cut table row does not hide the preview.
+  - Markdown code used Display Mono, and no row read the `--textMono` faces.
+  - `SPEC.md` and `CLAUDE.md`: the statements about the loader, the winsize, the fonts and the focus are corrected to the code.
+
+### State for Continuation
+- **1.** The runtime test of `PLAN-terminal-prefix-keys.md` (`## Tests`, line 343) is open. The keys `escape` and `i` of the finder modes are not tested with a real keyboard.
+- **2.** `PLAN-eve-juce-free.md` Step 46 is open: a saved JUCE DAW session, the plugin validators, the DAW matrix, gates G4 to G8. After the report, check the Step 46 line in `jam/TODO-jam-clean-room-juce.md`.
+- **3.** The theme on disk wins over the new font default. `~/.config/end/eve/theme.md` (Release) has the Display Serif rows (`:962-976`). `~/.config/dev/eve/theme.md` (Debug) has the Display Sans rows, but it was written before the change of the markdown code font. Delete the file to get the new default.
+- **4.** No Windows build ran. The Windows branches of F114, F121, F192, F195, F209, F210, F214, F224, F232 and F239 are correct by read only. The archive in `Source/windows` is dated 2026-11-24, and the build on Windows replaces it.
+- **5.** `~/.config/end/eve/display.md` has the old `## keys` table without the column `layer`, and its version is equal to the default. A Release build reports it until the file is deleted.
+- **6.** The installed AU, VST and VST3 are older than the fixes of the last two entries. Restart a host before a test of a new build.
+- **7.** `~DocumentLoader` waits for a running load. A markdown load stops between two slices, but it cannot stop during the first parse of the whole text.
+- **8.** `jam/TODO-jam-clean-room-juce.md` keeps the off-thread VBlank pipeline open. It needs a new plan.
+- **9.** Under END, the prefix layer has its own rows in `keys.md`, and `end` is not changed (Stage 9).
+- **10.** The `ling` MCP server gave no answer to the three Auditors for 14 minutes. Its processes were idle, so the server waited and did not compute. The cause is not traced.
+- **11.** A future host can use the finder for other lists, for example a picker of nvim through the terminal protocol. The component contract is ready. The host is not built.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- `DEBT-20261105T000000`: Windows runtime test of the image preview (unchanged).
+
+---
+
 ## Sprint: Message-Thread State, TERMINAL Prefix Keys, Adversary Audit, Finder Modes, and Doxygen Pass ✅
 
 **Date:** 2026-12-22
@@ -238,49 +315,6 @@ eve:
 
 ### State for Continuation
 - Run `rm -rf Builds` before the next Release build so `EVE` object files rebuild on SDK `27.2` (eliminating `26.2` vs `27.2` LTO warnings when bundled by `end`).
-
-### Debts Paid
-- None
-
-### Debts Deferred
-- None
-
----
-## Sprint: TextEditor event-driven scrolling, VISUAL drag stability, and ANSI 188 styling ✅
-
-**Date:** 2026-12-06
-**Duration:** 03:30
-
-### Agents Participated
-- CONDUCTOR — Sprint plan, ODE diagnosis of VISUAL/NORMAL scroll jump and `agy` `OSC 8` highlight, audit validation, Doxygen blocks for `jam_TextEditor.h`, this log.
-- Engineer — `Id::scrollPosition` and `Id::previousMode` state wiring, `setViewToBounds` drift fix, JUCE `Viewport::autoScroll` drag repeat, `removeHeadBlocks` height compensation, `setWinsize()` stability, `setJobs()` live-block ordering, `style.css` ANSI 188 override, and all 5 audit fixes.
-- Auditor — Comprehensive wholesale audit across `jam` and `eve` (5 findings, all confirmed and resolved).
-- Housekeeper (`caroline --mcp`) — Invoked over `jam_TextEditor.h`; timed out at 3 min on the 1825-line header. CONDUCTOR applied the 3 Doxygen blocks directly via `saw`.
-- Instrumentalist (`caroline --mcp`) — Debug ODE builds (`EVE` Standalone) and post-audit Release verification build (`libEVE_SharedCode.a` compiled clean; MCP timed out at 3 min during final link).
-
-### Files Modified (6 total)
-jam:
-- `cast/gui.md:84, 96` — added `@id` `previousMode` and `scrollPosition`.
-- `generated/jam_Gui.h:86, 98`, `generated/jam_Gui.cpp:78, 90` — added `Id::previousMode` and `Id::scrollPosition` definitions.
-- `jam_gui/widgets/jam_TextEditor.h:848-850, 916-919, 1386-1399` — changed `removeHeadBlocks()` return type to `float`, added `isFollowingTail()` and `setCursorPosition()`, removed `previousMode` member, and updated Doxygen blocks.
-- `jam_gui/widgets/jam_TextEditor.cpp` — routed vertical scroll through `state[Id::scrollPosition]` with clamped feedback (`setViewToEnd`, `setViewToRow`, `setViewToBounds`, `moveHalfPage`, `scrollDocumentStart`, `addBlocks`, `setNextBlock`); removed fractional-row subtraction in `setViewToBounds`; split `setCursorPosition` from `setCursor` and wired JUCE `beginDragAutoRepeat` + `viewport.autoScroll` for mouse drag; ordered `historyJob` before `liveJob` and gated `liveJob` on `getHistoryEnd() >= live.closedLine`; computed `setWinsize()` from `getLocalBounds().withTrimmedRight (viewport.getScrollBarThickness())` so `statusBar` show/hide never emits `SIGWINCH`; moved `previousMode` into `state[Id::previousMode]`; extracted `isFollowingTail()`; removed duplicate `setSingleStepSizes` in `lookAndFeelChanged()`.
-eve:
-- `Source/layout/style.css:92` — added `--Ansi--colour188ColourId: var(--littleMermaid);` so `agy` `ESC[48;5;188m` link prefixes render subtly without affecting `OPEN` mode (`--TextEditor--linkLabelBackgroundColourId`).
-
-### Alignment Check
-- [x] BLESSED principles followed
-- [x] NAMES.md adhered
-- [x] MANIFESTO.md principles applied
-
-### Problems Solved
-- Eliminated upward scroll drift during VISUAL mouse drag by removing fractional-row subtraction in `setViewToBounds`, separating cursor-only `setCursorPosition` from `keepCursorVisible`, and delegating edge auto-scroll to JUCE `Viewport::autoScroll`.
-- Eliminated 1-viewport jump and scrollback wipe on `TERMINAL -> VISUAL / NORMAL` by keeping `setWinsize()` independent of `statusBar` visibility (no `SIGWINCH` on mode change) and gating `liveJob` installation on `getHistoryEnd() >= live.closedLine`.
-- Proved via raw SGR ODE trace that `agy` emits `ESC[34;48;5;188;4m` on char 0 of `OSC 8` links followed by `ESC[49m`; styled `--Ansi--colour188ColourId` to `var(--littleMermaid)` in `EVE` `style.css` without touching `OPEN` mode.
-- Resolved all 5 Auditor findings: clamped `Id::scrollPosition` in listener reaction, moved `previousMode` to `state[Id::previousMode]`, unified `moveHalfPage`/`scrollDocumentStart` onto `Id::scrollPosition`, extracted `isFollowingTail()`, and removed redundant `setSingleStepSizes`.
-
-### State for Continuation
-- Post-audit `EVE` Release build compiled `libEVE_SharedCode.a` cleanly before the 3-minute MCP timeout during final link; run a fresh `cast` build when ready to test the Release binary.
-- Stale completed Sprint 17 plan remains at `../jam/PLAN-console-view-and-text-editor-ux.md` (unmodified this sprint).
 
 ### Debts Paid
 - None

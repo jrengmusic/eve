@@ -10,8 +10,9 @@
  * The view is built from the markdown view layout.
  * The view shows the `jam::TextEditor` of the terminal, and it binds the editor to the terminal processor.
  * The view runs the commands that the shell writes through the command FIFO of the terminal processor.
- * A markdown component shows a parsed document. It is added when the `markdownFile` property of the terminal tree
- * names a file that can be read, and it is removed when that property is empty.
+ * A markdown component shows the documents of a markdown file over the terminal. The `markdownFile` property of the terminal tree
+ * names the file. `documentLoader` reads and parses it on a worker thread, and the component appears when the documents are ready, so
+ * a long file does not stop the terminal. The component is removed when the property is empty.
  * A finder shows the files of a directory in a popup, with a search bar. It is added when the `finderDirectory` property of the terminal tree names a directory, and it is removed when that property is empty.
  *
  * @par Thread contract
@@ -295,15 +296,23 @@ private:
     jam::URL getUrl() const;
 
     /**
-     * @brief Adds a markdown component that shows the file, and parses the file into its document.
+     * @brief Shows the documents of a markdown file in a read-only text editor over the terminal.
      *
-     * A file whose memory mapping gives no data clears the `markdownFile` row and shows a message. Otherwise the
-     * component is made visible and placed in front, and the `mode` property of the markdown state is set to panel.
+     * `documentLoader` calls this on the message thread when a load ends. The user can open another file, or close the panel, while
+     * the load runs. The call therefore ignores a job whose file is not the file of the `markdownFile` row.
      *
-     * @param file             Markdown file to show.
-     * @param shouldGrabFocus  Passed to the front call of the markdown component.
+     * The new component replaces the ephemeral components, takes the front, and takes the keyboard focus only when the view holds it.
+     * The `mode` property of the markdown state becomes panel, so that the panel keys apply.
+     *
+     * A job without documents clears the `markdownFile` row and shows a message: the error of the markdown validator, or the text
+     * that says that the file cannot open.
+     *
+     * @param job  The finished load. The call moves the documents out of it.
      */
-    void addMarkdown (const jam::File& file, bool shouldGrabFocus);
+    void addMarkdown (jam::DocumentLoader::Job& job);
+
+    /** @brief Removes the ephemeral components, then their styles. A component uses its style until it is destroyed, so this order is necessary. */
+    void clearEphemerals();
 
     /**
      * @brief Builds the finder of a directory as an ephemeral component, then shows it when the index holds the directory.
@@ -444,8 +453,9 @@ private:
      * The `zoom` handler sets the zoom of the view and lays it out again.
      * The `width` handler sets the width of the view and keeps its height.
      * The `height` handler sets the height of the view and keeps its width.
-     * The `markdownFile` handler clears the ephemeral components and their styles. It then adds the markdown component
-     * of the file when the property is not empty, and otherwise removes the `mode` property of the markdown state.
+     * The `markdownFile` handler starts the load of the file through `documentLoader` when the property is not empty. The current view stays
+     * until addMarkdown() shows the result. An empty property clears the ephemeral components and their styles, removes the `mode` property of
+     * the markdown state, and gives the focus back to the root when the view held it.
      * When `JAM_USING_PROFILER` is set, the `numPrompts` handler repaints the view when the count is 1, and it sets the `Id::promptPainted` callback of the processor.
      */
     void registerTerminalEvents();
@@ -500,6 +510,9 @@ private:
 
     /** @brief Ephemeral components of the view, such as the markdown components. Each is owned here. */
     jam::Owner<jam::Component> ephemerals;
+
+    /** @brief Reads and parses the file of the `markdownFile` row off the message thread. It is the last member, so its destructor stops the load before the components and the styles are destroyed. */
+    jam::DocumentLoader documentLoader { [this] (jam::DocumentLoader::Job& job) { addMarkdown (job); } };
 
     //==============================================================================
     JAM_DECLARE_NON_COPYABLE (EVEView)

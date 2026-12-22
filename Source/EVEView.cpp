@@ -362,15 +362,14 @@ void EVEView::registerTerminalEvents()
         const auto hadFocus { root.hasKeyboardFocus (true) };
 
         jam::dismissAllActiveMenus();
-        ephemerals.clear();
-        ephemeralStyles.clear();
 
         if (path.isNotEmpty())
         {
-            addMarkdown (jam::File { path }, hadFocus);
+            documentLoader.loadMarkdown (jam::File { path }, styleManager->getDefaultStyle().getWidthClass (jam::StyleSheet::getStyleSheet()), jam::DocumentLoader::wholeFile);
         }
         else
         {
+            clearEphemerals();
             getOrCreateMarkdownState().removeProperty (Id::mode, nullptr);
 
             if (hadFocus)
@@ -398,8 +397,7 @@ void EVEView::registerTerminalEvents()
     {
         const auto path { jam::PropertyConvert::toString (terminal.getProperty (Id::finderDirectory)) };
         jam::dismissAllActiveMenus();
-        ephemerals.clear();
-        ephemeralStyles.clear();
+        clearEphemerals();
 
         if (path.isNotEmpty())
         {
@@ -907,33 +905,19 @@ jam::URL EVEView::getUrl() const
     return jam::URL { jam::PropertyConvert::toString (getTerminalState().getProperty (Id::url)) };
 }
 
-void EVEView::addMarkdown (const jam::File& file, bool shouldGrabFocus)
+void EVEView::addMarkdown (jam::DocumentLoader::Job& job)
 {
     static constexpr int firstFocusOrder { 1 };
 
-    std::optional<jam::MemoryMappedFile> source;
-    std::optional<std::string_view> text;
-
-    if (file.existsAsFile())
+    if (job.file == jam::File { jam::PropertyConvert::toString (getTerminalState().getProperty (Id::markdownFile)) })
     {
-        if (file.getSize() == 0)
+        if (not job.documents.isEmpty())
         {
-            text = std::string_view {};
-        }
-        else
-        {
-            source.emplace (file, jam::MemoryMappedFile::AccessMode::readOnly);
-
-            if (source->getData() != nullptr)
-                text = std::string_view { static_cast<const char*> (source->getData()), source->getSize() };
-        }
-    }
-
-    if (text.has_value())
-    {
-        if (auto document { jam::MarkdownDocument::parse (*text, file.getFullPathName()) }; document != nullptr)
-        {
+            const auto hadFocus { root.hasKeyboardFocus (true) };
             const auto markdownType { Id::markdown.toString() };
+
+            clearEphemerals();
+
             auto* markdown { static_cast<jam::TextEditor*> (jam::ViewManager::addComponent (ephemerals,
                                                                                             ephemeralStyles,
                                                                                             jam::Registry::getInstance(),
@@ -948,24 +932,29 @@ void EVEView::addMarkdown (const jam::File& file, bool shouldGrabFocus)
             root.addAndMakeVisible (markdown);
             markdown->getProperties().setProperty (Id::page, true, nullptr);
             markdown->setBounds (getLocalBounds());
-            markdown->setDocument (std::move (*document));
+            markdown->setDocuments (std::move (job.documents));
             markdown->setWantsKeyboardFocus (true);
             markdown->setExplicitFocusOrder (firstFocusOrder);
-            markdown->toFront (shouldGrabFocus);
+            markdown->toFront (hadFocus);
             messageOverlay.toFront (false);
             getOrCreateMarkdownState().setProperty (Id::mode, static_cast<int> (map::EditorMode::panel), nullptr);
         }
         else
         {
             getTerminalState().setProperty (Id::markdownFile, jam::String {}, nullptr);
-            messageOverlay.showMessage (jam::Strings::getView (jam::MarkdownDocument::isValid (*text, file.getFullPathName()).getErrorMessage()));
+
+            if (job.result.failed())
+                messageOverlay.showMessage (jam::Strings::getView (job.result.getErrorMessage()));
+            else
+                messageOverlay.showMessage (Id::failNoOpenFile + job.file.getFileName().quoted (Chars::singleQuote));
         }
     }
-    else
-    {
-        getTerminalState().setProperty (Id::markdownFile, jam::String {}, nullptr);
-        messageOverlay.showMessage (Id::failNoOpenFile + file.getFileName().quoted (Chars::singleQuote));
-    }
+}
+
+void EVEView::clearEphemerals()
+{
+    ephemerals.clear();
+    ephemeralStyles.clear();
 }
 
 void EVEView::addFinder (const jam::File& directory)
@@ -1114,8 +1103,9 @@ void EVEView::invokeSink (jam::Properties finder)
 
     if (sink.isEmpty())
         getTerminalProcessor().setFinderReport (status, jam::PropertyConvert::toString (finder.getProperty (Id::key)), jam::PropertyConvert::toString (finder.getProperty (Id::selection)));
-    else if (status == jam::FinderComponent::okStatus and sinks.contains (jam::Strings::getView (sink)))
+    else if (status == jam::FinderComponent::okStatus)
         sinks.get (jam::Strings::getView (sink), finder);
+
     getTerminalState().setProperty (Id::finderDirectory, jam::String {}, nullptr);
 }
 

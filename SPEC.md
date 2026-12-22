@@ -780,8 +780,9 @@ preview widget FOR code with monospace, StyleTerminal."*; *"IF you can ensure, t
 rendering ALWAYS INSTANT, never block message thread"*; *"text is text, layout is layout,
 everything IS IDENTICAL, SSOT. the only difference is: LookAndFeel."*
 - Every document reaches the `TextEditor` through `setDocuments`, as documents of at
-  most `Swap::linesPerBlock` lines. The preview `ParseJob` builds them off the
-  message thread.
+  most `DocumentLoader::linesPerDocument` lines. A markdown block that is
+  longer stays in one document. `jam::DocumentLoader` builds them off the message
+  thread, for the preview and for the markdown panel.
 - The preview shows the content on top and the metadata under it
   (`FilePreviewComponent`).
 - ARCHITECT: *"probably the metadata rows could use MarkdownComponent with frontmatter?
@@ -793,9 +794,10 @@ everything IS IDENTICAL, SSOT. the only difference is: LookAndFeel."*
   like colour and font"*.
 - Images: the image, with the metadata under it.
 - Text/code: the documents of the file in a read-only `TextEditor` with `StyleTerminal`,
-  with the metadata under it. The text has no fence and no size limit.
+  with the metadata under it. The text has no fence. A preview reads at most
+  `DocumentLoader::maxPreviewBytes` of the file.
 - Markdown: the documents of the file in a read-only `TextEditor` with `StyleMarkdown`,
-  with the metadata under it.
+  with the metadata under it. The preview has the same byte limit.
 - Binary: the metadata only.
 - Mermaid: the `TextEditor` draws the image of a diagram only for a visible box
   (`TextEditor::setDocumentImages`), and the `ImagePreviewComponent` paints it.
@@ -812,8 +814,9 @@ dictate the layout, and what command tell them to be visible."*
   Markdown like current whelmed render the harness, it's always read-only
   anyway"* — a read-only `jam::TextEditor` (registered as `Id::markdown`,
   `EVEView::registerViewComponents`) as a full-view sibling of the terminal TextEditor.
-  `EVEView::addMarkdown` loads the document with `setDocument`, which gives it to
-  `setDocuments`.
+  `jam::DocumentLoader` reads and parses the whole file off the message thread.
+  `EVEView::addMarkdown` gives its documents to `setDocuments`. The previous view
+  stays until the documents arrive.
   ARCHITECT: *"MarkdownComponent basically done, tested, so we only need to wire
   the event driven mechanics"*.
   [AMENDED 2026-11-07] ARCHITECT: *"MarkdownComponent serves the same contract, if
@@ -827,10 +830,10 @@ dictate the layout, and what command tell them to be visible."*
   2. The command writes the path to the `markdownFile` row of the terminal tree. An
      empty row means closed. The view reacts to that row.
   3. The view creates the component on demand, in front of the TextEditor. The
-     component takes the keyboard focus. The component state holds the `panel` mode
+     component takes the keyboard focus when EVE holds it. The component state holds the `panel` mode
      only while the component exists, so the `dismiss` row (`cmd+w`) matches only then.
   4. `dismiss` writes the empty row. The view destroys the component, and the
-     TextEditor takes the focus. The terminal path does not change.
+     TextEditor takes the focus when EVE holds it. The terminal path does not change.
   5. Under END, END takes `cmd+w` first and reads the row from EVE's tree, which is
      attached to END's tree (`Session::getTerminal`, `EditorView` `closeTerminalPane`). ARCHITECT:
      *"cmd+w should close whelmed first."*; *"EVE could have parameter if whelmed is
@@ -861,8 +864,12 @@ behaviour must be identical. we only swap the Component"*.
 
 - Markdown tables + CSS, CAST conventions (colour + appearance custom properties;
   data tables for keymaps, open-with rules, shell, fonts; `EMBOLDEN` is off by
-  default; `HISTORY_CAPACITY` is 10000 (lines of terminal history that the record keeps); EVE bundles Display Mono, the Nerd Font symbol face and the two Noto
-  faces, so icons and symbols render with no system font. ARCHITECT: *"eve should
+  default; `HISTORY_CAPACITY` is 10000 (lines of terminal history that the record keeps); EVE bundles Display Mono, the Display Sans and Display Sans Mono
+  faces of the markdown text, the Nerd Font symbol face and the two Noto
+  faces, so icons and symbols render with no system font. The complete list is
+  `project-info.md`, `## layout glob`, row `symbols`. Markdown text takes the `--text`
+  rows of `style.css`, and markdown code takes the `--textMono` rows. The Display Serif
+  faces stay in the bundle, because a theme on disk can name them. ARCHITECT: *"eve should
   bundle nerd font, just like endless with display mono. it should work OOTB"*;
   *"we only need to include noto as binary, exactly like how other fonts carry"*;
   *"emoji/icons etc are EVE contract, not Display Mono contract"*. The emoji face
@@ -953,14 +960,15 @@ The content SSOT is the terminal wire bytes. `AnsiDocument` parses them into a
        constrainer of the editor. EVEView is that constrainer.
     2. EVEView writes `Id::isResizing` to the component state of each
        TextEditor. The TextEditor sets it false when it binds.
-    3. The TextEditor computes the winsize from the cells of its terminal area
-       (the viewport less the scroll bar). It writes the winsize only while
+    3. The TextEditor computes the winsize from the cells of its own bounds, less the
+       thickness of the scroll bar (`TextEditor::setWinsize`). The status bar and the
+       alternate screen do not change it. The TextEditor writes the winsize only while
        `isResizing` is false, and only when the winsize is valid.
     4. The Model `winsize` row has no default. `EVETerminalProcessor::prepare` opens the
        TTY only with a valid winsize, and `audioDeviceAboutToStart` prepares the grid.
        ARCHITECT: *"Amend SPEC (Recommended)"*.
        A fresh start has no valid winsize until a layout writes one. The view
-       builds the TextEditor with its gate open (`jam_ViewEditor.h:127-130`), and
+       builds the TextEditor with its gate open (`TextEditor::bindToModel`), and
        that first write forks the shell. A restored state forks at the restored
        size. Each later size goes through the final stop.
     5. A frame change from outside the window, such as a window manager, runs no
