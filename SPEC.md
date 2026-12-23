@@ -1044,21 +1044,26 @@ The editor mode, `mode` (a `map::EditorMode` key: 0 `normal`, 1 `visual`, 2 `ter
 ARCHITECT: *"why copy? no copy allowed"*. The key 5 `panel` belongs to the markdown panel
 node. The keys 37 `finder` and 38 `fuzzy` belong to the finder state of the FuzzyFinder.
 
+The visual shape, `visualMode` (a `map::VisualMode` key: 0 `character`, 1 `line`, 2 `block`,
+3 `none`), is the Model row beside `mode`. It is `none` outside visual mode. A write of a shape
+enters visual mode: the editor sets the cursor and the anchor for the present mode, then writes
+`mode`. A key and a host use the same write. A key that repeats the present shape returns to the
+default mode. A host write of the present shape changes nothing.
+
 [AMENDED 2026-11-07] ARCHITECT: *"its NORMAL, VISUAL (block, line, etc), TERMINAL are the
 canon"*; *"but we can register arbitrary MODE, with callback."*; *"the usage of Status bar as
 modal exactly the same. but EVE as owner could wire extra MODE and register the callback"*.
 Under END: *"EVE gives rows to END"*.
 
 The rest of the editor state is the TextEditor's component node in the
-plugin state, from `AudioModel::getOrCreateComponentState (componentID)`: `visualMode`
-(a `map::VisualMode` value: `character`, `line`, `block`), `cursorLine`, `cursorColumn`,
-`cursorWantedColumn`, `anchorLine`, `anchorColumn`, `count`, `numOperatorRepeats` and
+plugin state, from `AudioModel::getOrCreateComponentState (componentID)`: `cursorLine`, `cursorColumn`,
+`cursorWantedColumn`, `anchorLine`, `anchorColumn`, `numRepeats`, `numOperatorRepeats` and
 `pendingOperator`. The host serialises this node with the rest of the plugin state.
 
 `TextEditor` is a `jam::Properties::Listener` of both trees. Its `propertyChanged`
 dispatches the changed property through a `Function::Map`.
 `TextEditorStatusBar` binds the same two trees. It shows the mode and the
-`line:column` ruler in `normal` and `visual` mode. The left segment holds the mode in
+`line:column` ruler in `normal`, `visual` and `open` mode. The left segment holds the mode in
 bold, and the right segment holds the ruler. A visual label is `VISUAL`, `V-LINE` or
 `V-BLOCK`. Its colours are EVE's, in `Source/layout/style.css`, block `.appearance` (`:67-73`): one colour id for each
 shown mode, the label text, the ruler segment, the ruler text, and the bar. ARCHITECT:
