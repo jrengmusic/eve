@@ -975,7 +975,6 @@ jam_link_module_libraries(jam_audio_basics           "Accelerate"               
 jam_link_module_libraries(jam_audio_devices          "CoreAudio, CoreMIDI, AudioToolbox, CoreFoundation"                                "ole32 winmm avrt ksuser dsound"                                 ""       "../sdk/ASIO")
 jam_link_module_libraries(jam_audio_processors       "AudioToolbox, CoreAudio, CoreFoundation, CoreMIDI, Cocoa"                         "ole32 user32"                                                   "dl"     "../sdk/CLAP ../sdk/VST2 ../sdk/VST3")
 jam_link_module_libraries(jam_audio_utils            "CoreAudioKit, DiscRecording, IOKit"                                               "winmm ole32"                                                    ""       "")
-jam_link_module_libraries(jam_clap                   ""                                                                                 ""                                                               ""       "")
 jam_link_module_libraries(jam_core                   "CoreFoundation, CoreServices, Foundation, IOKit, Security"                        "advapi32 shell32 ole32 shlwapi version ws2_32 iphlpapi winhttp" ""       "")
 jam_link_module_libraries(jam_cryptography           "Security"                                                                         "bcrypt"                                                         ""       "")
 jam_link_module_libraries(jam_data_structures        ""                                                                                 ""                                                               ""       "")
@@ -1454,14 +1453,14 @@ if(APPLE)
             INTERFACE_INCLUDE_DIRECTORIES "${CAST_VULKAN_PATH}/macOS/include"
         )
     endif()
-    target_link_libraries(${PROJECT_NAME} PUBLIC moltenVK "-framework IOKit" "-framework IOSurface")
+    target_link_libraries(${PROJECT_NAME} PUBLIC moltenVK)
 elseif(WIN32)
     target_include_directories(${PROJECT_NAME} BEFORE PUBLIC "${CAST_VULKAN_PATH}/Include")
     find_library(CAST_VULKAN_LOADER_LIB vulkan-1
         PATHS "${CAST_VULKAN_PATH}/Lib"
         NO_DEFAULT_PATH
         REQUIRED)
-    target_link_libraries(${PROJECT_NAME} PUBLIC "${CAST_VULKAN_LOADER_LIB}" dwmapi.lib user32.lib)
+    target_link_libraries(${PROJECT_NAME} PUBLIC "${CAST_VULKAN_LOADER_LIB}")
 endif()
 
 if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -1882,10 +1881,7 @@ block()
         JAM_MAC=1
         JAM_WINDOWS=1
         JAM_LINUX=1
-        JAM_API=
         JAM_CALLTYPE=
-        JAM_CDECL=
-        JAM_FORCE_INLINE=inline
         JAM_NO_INLINE=
         JAM_ANALYZER_NORETURN=
         "JAM_DECLARE_NON_COPYABLE(className)="
@@ -1912,7 +1908,6 @@ block()
             */zlib/*
             */pnglib/*
             */spv/*
-            */clap/*
             */flac/*
             */oggvorbis/*
             */box2d/*
