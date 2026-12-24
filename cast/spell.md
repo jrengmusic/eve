@@ -95,7 +95,6 @@
 | > - [list]: @project-info:macro                              |                           | > - [list]: @cmake:entry                             |                      |
 | > - [list]: @project-info:include                            |                           | > - [list]: @cmake:entry                             |                      |
 | - [list]: @project-info:modules                              |                           | - [list]: @cmake:link                                |                      |
-| > - [list]: @project-info:standalone source                  |                           | > - [list]: @cmake:entry                             |                      |
 | > - [list]: @project-info:layout glob                        |                           | > - [list]: @cmake:entry                             |                      |
 | - [list]: @project-info:pack                                 |                           | - [list]: @cmake:pack-value                          |                      |
 | - [list]: @project-info:plugin format                        |                           | - [list]: @cmake:format-directory                    |                      |

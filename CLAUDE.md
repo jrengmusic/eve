@@ -37,7 +37,6 @@
 |------|------|
 | `Source/EVEProcessor.h/.cpp` | Plugin entry, state serialisation (one `jam::AudioModel` tree with the terminal Model child), MASTER BYPASS parameter, `prepareToPlay` / `releaseResources` told to the terminal chain, `processBlock` audio only, `prepare()` → `prepareToPlay` |
 | `Source/EVETerminalProcessor.h/.cpp` | Terminal chain on its own clock (`jam::VirtualDevice`, the chain is its `jam::AudioIODeviceCallback`): TTY (`$SHELL`), input lane, decoder (`jam::TerminalProcessor`), row ring (`jam::TerminalBuffer`), record (`jam::Swap`), and the terminal state machine (`jam::Model`, the Model lane) |
-| `Source/EVEStandaloneApp.h/.cpp` | Standalone application (`jam::ApplicationBase`): the window of the editor and the plugin state file |
 | `Source/ShellIntegration.h/.cpp`, `Source/shell/` | Shell integration: the hook scripts, the shell arguments and the environment of the shell |
 | `Source/TerminalMemoryTTY.h/.cpp` | Record and replay of a TTY, for the profile builds |
 | `cygwinPTY/` | Pty helper for MSYS2 and Cygwin shells on Windows, with its own `project-info.md`. Its archive goes to `Source/windows/` |

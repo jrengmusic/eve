@@ -2,9 +2,11 @@
 #include "EVEProcessor.h"
 
 EVEProcessor::EVEProcessor()
-    : AudioProcessor (BusesProperties()
-                          .withInput ("Input", jam::AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", jam::AudioChannelSet::stereo(), true))
+    : AudioProcessor (jam::PluginHostType::getPluginLoadedAs() == jam::AudioProcessor::WrapperType::standalone
+                          ? BusesProperties()
+                          : BusesProperties()
+                                .withInput ("Input", jam::AudioChannelSet::stereo(), true)
+                                .withOutput ("Output", jam::AudioChannelSet::stereo(), true))
 {
     const auto settings { layout.getOrCreateSettings() };
 

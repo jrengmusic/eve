@@ -41,15 +41,12 @@ namespace Id
     const jam::Identifier rowsPrepare           { "rowsPrepare" };
     const jam::Identifier swapPrepare           { "swapPrepare" };
     const jam::Identifier processorReset        { "processorReset" };
-    const jam::Identifier standaloneInitialise  { "standaloneInitialise" };
-    const jam::Identifier standaloneShutdown    { "standaloneShutdown" };
     const jam::Identifier processorPrepare      { "processorPrepare" };
     const jam::Identifier processorRelease      { "processorRelease" };
     const jam::Identifier processorDelete       { "processorDelete" };
     const jam::Identifier editorDelete          { "editorDelete" };
     const jam::Identifier historyCapacity       { "historyCapacity" };
     const jam::Identifier openWith              { "openWith" };
-    const jam::Identifier pluginState           { "pluginState" };
     const jam::Identifier imagePreviewComponent { "imagePreviewComponent" };
     const jam::Identifier profiler              { "profiler" };
     const jam::Identifier runtime               { "runtime" };
