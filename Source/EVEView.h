@@ -323,10 +323,18 @@ private:
     /**
      * @brief Shows the finder in a popup menu at the prompt row, sized to the space above or below the caret.
      *
+     * A menu that is higher than the display shows scroll arrows, and the finder has its own scroll. The size therefore
+     * subtracts jam::PopupMenuWindow::displayEdgeMargin and the borders, as the menu does.
+     *
+     * The finder takes the keyboard focus after the menu is on the screen, so that the user can type with no click. A component
+     * that is not on the screen cannot take it.
+     *
      * A click outside the menu ends the menu, not the finder. The end of the menu therefore calls dismissFinder(), unless
      * the finder no longer exists, because then its request has already ended.
      *
      * @param finder  Finder that the menu holds. It also sets the height of the menu.
+     *
+     * @see setFinderMenu, dismissFinder
      */
     void showMenu (jam::FinderComponent& finder);
 

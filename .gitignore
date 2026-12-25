@@ -30,6 +30,9 @@ _preprocess.bat
 *.log
 *.ode
 
+# Profile report over the GitHub file size limit
+benchmark/finder-open-debug-sample-report.md
+
 # Doxygen generated output
 docs/
 

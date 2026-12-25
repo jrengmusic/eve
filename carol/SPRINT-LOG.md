@@ -36,6 +36,64 @@
 
 ## SPRINT HISTORY
 
+## Sprint: Peer Keyboard Focus With JUCE Parity, Finder Open Lag, Audit, and Doxygen Pass ✅
+
+**Date:** 2026-12-25
+**Duration:** one session. The start time is not recorded.
+**Scope (ARCHITECT):**
+- *"regression with eve, finder component. trigger with ctrl+f open the menu window, but i must click to get keyboard focus"*, *"CROSSPLATFORM"*.
+- *"contract: JUCE PARITY. IDENTICAL API, DROP IN REPLACEMENT. dont implement half ass. DESIGN BY /contract"*.
+- *"why now opening finder there's lag, sometimes 1-2s. previously it was subsecond"*, *"build permission granted. NO REGRESSION"*.
+- `/audit`, then `/log`.
+
+### Agents Participated
+- CONDUCTOR: the plan `PLAN-peer-keyboard-focus.md`, the read of each Engineer change and of each finding, the root documents, all doxygen blocks, this log.
+- Engineer: Steps 1 to 6 of the plan, and the audit fixes.
+- Auditor: one review of the plan, then six slices of the `/audit`.
+- Housekeeper (`caroline`): module discovery and git evidence.
+- Instrumentalist (`caroline`): the Debug builds and the `scout` profiles.
+
+### Files Modified (45 total)
+eve (19):
+- `Source/EVEView.{h,cpp}`: `showMenu` (`EVEView.cpp:999`) opens the Finder menu in the component tree of the terminal root with `PopupMenu::Options::withParentComponent`. `invokeSink` (`:1069`) is corrected.
+- `SPEC.md`, `README.md`, `CLAUDE.md`, `DEBT.md`, `PLAN-Grand-Scheme.md`, `PLAN-finder-0-tracker.md`: the text agrees with the code.
+- `PLAN-peer-keyboard-focus.md`: new.
+- `PLAN-finder-3-anywhere.md`, `PLAN-finder-model.md`, `PLAN-index-lane.md`: deleted, because their objectives are complete.
+- `benchmark/finder-open-sample*.md`, `benchmark/finder-open-debug-sample*.md`: new. Manifests, reports and samples of the lag. The Debug report has 380 MB, over the GitHub limit, so `.gitignore` excludes it.
+- `carol/SPRINT-LOG.md`: this entry. The oldest entry leaves the log, because the log keeps five entries.
+
+jam (26):
+- `jam_gui_basics/windows/jam_ComponentPeer.{h,cpp}`, `native/jam_ComponentPeer_mac.mm`, `native/jam_ComponentPeer_windows.cpp`, `components/jam_Component.{h,cpp}`: the JUCE model of the peer focus, the activation and the modal input attempt.
+- `jam_gui_basics/menus/jam_PopupMenuWindow.{h,cpp}`, `mouse/jam_MouseInputSource.h`: audit fixes and doxygen.
+- `jam_core/threads/jam_ThreadPoolJobs.h`, `jam_core/document/jam_Document.{h,cpp}`, `jam_core/document/jam_DirectoryDocument.cpp`: the lag.
+- `jam_core/threads/jam_ChildProcess.{h,cpp}`, `jam_core/native/jam_ChildProcess_{posix,windows}.cpp`, `jam_core/native/jam_RangedDirectoryIterator_windows.cpp`, `jam_core/xml/jam_Xml.cpp`, `jam_finder/finder/jam_FinderIndex.{h,cpp}`, `jam_fuzzy/finder/jam_FuzzyFinder.cpp`, `jam_markdown_graphics/document/jam_DocumentLoader.cpp`: audit fixes.
+- `cast/data_structures.md`, `generated/jam_DataStructures.{h,cpp}`: the duplicate `view` row is deleted.
+
+### Alignment Check
+- [x] BLESSED principles followed
+- [x] NAMES.md adhered
+- [x] MANIFESTO.md principles applied
+- [x] The Debug build after the last change has no error and no warning (46 of 46 steps). The four formats linked (Standalone, VST, VST3, AU).
+- [x] The doxygen target gives no warning for the headers of this sprint.
+
+### Problems Solved
+- **The Finder needed a click for the keyboard focus.** JAM commit `0608a1a62` added the JUCE check `peer->isFocused()` to `Component::grabKeyboardFocus`, but JAM had no peer focus model. Now one value tells which macOS peer has the focus, and Windows asks the system. The Finder menu is a child of the terminal root, so its window stays the key window.
+- **The Finder opened with a lag of 1 to 2 s.** JAM commit `34ff787aa` counted the unfinished jobs over the whole job map at each add and each removal, so the cost was quadratic. `ThreadPoolJobs::unfinishedRows` replaces the count. `DirectoryDocument::read` no longer decodes the cached paths one code point at a time. In Debug, for three opens on the home directory, `handleAsyncUpdate` went from 35,164 ms to 1,814 ms on the message thread, and `CacheJob::runJob` from 2,009 ms to 169 ms.
+- **The linker reported a duplicate symbol `Id::view`.** The row was in two tables of JAM.
+- **A callback could delete a component during a change of its bounds, focus or visibility.** `Component` now keeps its UUID and tests it after each virtual call.
+- **Audit.** Each finding with a contract clause is fixed. Rejected after a read: A4, A5, C6, D8, D "Needs 3", F item 3, the `reinterpret_cast` at `jam_RangedDirectoryIterator_windows.cpp:47`, and each finding that is only a line count.
+- **The JAM working tree also holds the JSON work of a parallel session:** `jam_JsonDocument`, `jam_JsonWriter`, `jam_JsonFilterResults`, `cast/core.md`, `generated/jam_Core`. This sprint did not change or audit it. The 11 doxygen warnings of the target are in `jam_JsonFilterResults.h` and `jam_JsonWriter.h`.
+
+### State for Continuation
+- None — sprint fully closed, nothing open.
+
+### Debts Paid
+- None
+
+### Debts Deferred
+- `DEBT-20261105T000000`: Windows build and runtime test. It now includes the keyboard focus. The changes in the Windows files of this sprint are not compiled.
+
+---
 ## Sprint: Visual Shape Row in the Terminal Tree ✅
 
 **Date:** 2026-12-23
@@ -301,34 +359,5 @@ eve:
 
 ### Debts Deferred
 - `DEBT-20261105T000000`: Windows runtime test of the image preview (unchanged).
-
----
-## Sprint: Restore missing `@font-face` opening for `--mermaidClassTitle` ✅
-
-**Date:** 2026-12-14
-**Duration:** 00:10
-
-### Agents Participated
-- CONDUCTOR: found missing `@font-face {` in `Source/layout/style.css:1625` (regression from commit `bec57d8`), restored it on ARCHITECT's `/go`, verified the edit, and logged the sprint.
-
-### Files Modified (1 total)
-- `Source/layout/style.css:1625-1626` — inserted blank line and `@font-face {` before `font-family: "--mermaidClassTitle";` so `--mermaidClassTitle` and `--mermaidClassBody` parse cleanly.
-
-### Alignment Check
-- [x] BLESSED principles followed
-- [x] NAMES.md adhered
-- [x] MANIFESTO.md principles applied
-
-### Problems Solved
-- Fixed EVE theme config error (`alias: reference names no key: mermaid class title` and `mermaid class body` at `/Users/jreng/.config/end/eve/theme.md:1142` and `:1144`) by restoring the dropped `@font-face {` opening in `Source/layout/style.css`.
-
-### State for Continuation
-- None — sprint fully closed, nothing open.
-
-### Debts Paid
-- None
-
-### Debts Deferred
-- None
 
 ---

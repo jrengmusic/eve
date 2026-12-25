@@ -17,7 +17,7 @@ EVE is a JAM application, not a terminal. Every widget is a `jam::Component`. Th
 
 EVE is built as an audio plugin is built: Model, View, Processor. The Model holds the state. The Processor — the clock's tick, under audio discipline — owns terminal emulation. The View Components are dumb: they paint and own nothing.
 
-The clock's tick reads and writes the PTY and decodes the bytes. The message thread lays out and paints. Lock-free FIFOs join them. EVE starts no thread. The terminal chain owns its clock, and the TTY clocks it in the PTY's own rhythm.
+The clock's tick reads and writes the PTY and decodes the bytes. The message thread lays out and paints. Lock-free FIFOs join them. The terminal chain starts no thread. The Finder index and the document loader use worker threads. The terminal chain owns its clock, and the TTY clocks it in the PTY's own rhythm.
 
 Rendering never touches the terminal. Images from the terminal arrive as bytes, one way, to the message thread, and real `jam::Component` widgets draw them.
 

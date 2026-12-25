@@ -36,8 +36,9 @@ among ours.
    terminal emulation; View Components are dumb, paint-only, own nothing.
 2. **Host-plugin threads** — the clock's tick reads and writes the PTY and
    decodes the bytes into the engine rows; the message thread lays out and
-   paints. Lock-free FIFOs (`jam::FIFO`) join them. EVE starts no
-   thread. The clock and the history writer run on the serial event contexts
+   paints. Lock-free FIFOs (`jam::FIFO`) join them. The terminal chain starts no
+   thread. The Finder index and the document loader run their jobs on their own
+   `jam::ThreadPool`. The clock and the history writer run on the serial event contexts
    of `jam::SerialContext`: a serial GCD queue on macOS, a pool of one thread
    on Windows (`jam_SerialContext.cpp`, constructor). ARCHITECT: *"why cant we use AUDIO thread as the
    READER thread?"*; *"Input: READER, Audio Thread, TTY. Output: Terminal LLGC. also
@@ -230,13 +231,14 @@ among ours.
       `PATH`, so any child process can run it.
     - The `finder` reply. EVE writes one reply to the pty for each `finder`
       request: `ESC ] 1337 ; EVE; finder ; status=<n> ; key=<base64 key> :
-      <base64 selection> BEL` (`jam_TerminalProcessor.cpp:1383-1392`). Status 0 is
-      accept, 1 is no match, and 130 is interrupt (`jam_FinderComponent.h:9-12`).
+      <base64 selection> BEL` (`TerminalProcessor::setFinderReport`). Status 0 is
+      accept, 1 is no match, and 130 is interrupt (`jam_FinderComponent.h:56-63`).
       ARCHITECT asked for *"the most terminal conformance behavior"*: a protocol
       request always gets its reply. The `sink` row is internal to ctrl+f, which
-      sets `sink=open` and gets no reply. An accepted query is appended to the
-      `history` file in EVE's user cache directory, beside the `index` cache
-      (`jam_FinderIndex.cpp:6-7`).
+      sets `sink=open` and gets no reply. With the `history` key, an accepted query
+      is appended to the file of that name in the `history` folder of EVE's user
+      cache directory, beside the `index` folder (`FinderIndex::addHistory`,
+      `jam_FinderIndex.cpp:7-8`). A ctrl+f request has no `history` key.
     - State and commands. ARCHITECT: *"all state machine that drives/driven by
       terminal "command" should be registered as non-automatable parameter to
       Model"*; *"all operations/methods from/to terminal registered to
@@ -439,7 +441,7 @@ layout event only).
      to create new file each time"*; *"let's try with only one file per
      instance then. @carol/MANIFESTO.md 0 rules applied, SSOT, complete AST
      built once cached, memoized, state update is not mutation"*; on the image
-     record, *"Images too"*; `/go` on `PLAN-swap-one-file.md`.
+     record, *"Images too"*; `/go` on `PLAN-swap-one-file.md` (done and deleted).
      - One swap has one memory-mapped file (`jam::SwapFile`). The file
        grows only at its tail, in extents. Each extent is mapped once and stays
        mapped until the swap ends (`SwapFile::addExtent`).
@@ -499,7 +501,7 @@ layout event only).
      - `[AMENDED 2026-11-19]` This item supersedes the capacity item, the
        image item and the `heldLine` rows item above. ARCHITECT: *"fix this
        sprint. no open risk should be left before we wrap."*; approval of
-       `PLAN-swap-risks.md`.
+       `PLAN-swap-risks.md` (done and deleted).
        - Hold order. The view stores the hold (`heldLine`, `heldImage`). The
          job then loads the drop boundary (`firstLine`, `firstImage`) before
          each read. The writer stores the new boundary first, then loads the
@@ -533,7 +535,7 @@ layout event only).
        with KANJUT), then it should not hold any atomic at all. it should not
        have getter. it should be TOLD by Model (parameter)"*; *"orchestrator
        TELL never ask, dumb workers downstream always being TOLD"*; *"Lane API:
-       reads stay"*; approval of `PLAN-terminal-workers-told.md`.
+       reads stay"*; approval of `PLAN-terminal-workers-told.md` (done and deleted).
        - Boundaries. `firstLine`, `endLine`, `closedLine`, `lineIndex`,
          `firstImage`, `endImage` and `imageIndex` are rows of the terminal
          Model. The swap and the image record keep plain writer values, and
@@ -635,12 +637,13 @@ layout event only).
   ARCHITECT: *"the design is wrong. we dont need LIST mode at all. it's always only OPEN
   mode."* A click and an OPEN label take this path (Feature 4). `shift+enter` on a file in
   the FuzzyFinder takes the same path. ARCHITECT: *"at file open file (known type registered,
-  SSOT lane with open file by clicking ls, or OPEN mode)"*.
+  SSOT lane with open file by clicking ls, or OPEN mode)"*. In the fuzzy mode, `return`
+  pastes the quoted paths of the selection into the prompt, as a file drop does.
 
 ### Feature 4: Finder Layer
 
 [AMENDED 2026-12-01] The canon of this feature is `PLAN-finder-0-tracker.md`, rulings 1
-to 29b and 50 to 66. ARCHITECT: *"current understanding is the CANON moving forward"*;
+to 29b and 50 to 80. ARCHITECT: *"current understanding is the CANON moving forward"*;
 *"my rules here supersed all. finder design exactly like we discuss now."*
 
 **cwd tracking:** shell integration emits OSC 7; EVE updates `cwd` in the Model.
@@ -698,7 +701,7 @@ as keyboard shortcut to jump and open immediately"*.
 6. The selection shows only in OPEN. ARCHITECT: *"active selected column only for OPEN
    mode"*.
 
-**FuzzyFinder** [AMENDED 2026-12-01]: the tracker rulings 50 to 66 replace the Finder widget
+**FuzzyFinder** [AMENDED 2026-12-01]: the tracker rulings 50 to 80 replace the Finder widget
 rulings 30 to 49.
 1. ARCHITECT: *"ctrl+f to open modal component at active prompt"*.
 2. Host. ARCHITECT: *"isnt this just ephemeral ComboBox?"*; *"we also have our own PopupMenu
@@ -706,8 +709,18 @@ rulings 30 to 49.
    selection *"jam::PopupMenu (Recommended)"*. Keys in the menu: *"this ours, what stopping us to
    set not to ignore keypress?"*. Style: *"it must be using the SSOT Style, StyleTerminal? be
    careful with this is logical pixel, the exact same Style used by tit for monospaced cell"*.
-   Layout: *"what did you not understand about our Finder is fzf parity feature?"*: the full
-   terminal width under the prompt row, the list on the left half, the preview on the right half.
+   Layout: *"what did you not understand about our Finder is fzf parity feature?"*: the menu
+   opens at the prompt row, the list is on the left half, and the preview is on the right half.
+   - [AMENDED 2026-12-25] The menu is a child component of the EVE root
+     (`PopupMenu::Options::withParentComponent`, `EVEView::showMenu`). It has no window of its
+     own and no glass, so it fills its background with `popupMenuBackgroundColourId`. It stays
+     in the bounds of EVE: ARCHITECT: *"this is too wide, must be `inside` EVE bounds, with
+     inner padding (STYLE DRIVEN from css)"*. Its width is the smaller of two values: the root
+     width less two times the window `padding` of the theme, and the limit that a menu has in its
+     parent. That limit is the parent width less two times `popupMenuBorderSize`, less
+     `PopupMenuWindow::displayEdgeMargin`. ARCHITECT:
+     *"contract: JUCE PARITY. IDENTICAL API, DROP IN REPLACEMENT."* A menu window ignores the
+     key presses, so a component in a menu window cannot hold the keyboard focus.
 3. ARCHITECT: *"2 mode, typing search bar like fzf, and browsing file tree like Finder"*.
    - Finder mode: *"when nothing typed, empty search bar, 2 pane split act like mini
      finder. left side parent hiearchy file tree, right side cwd"*; *"only when left side is
@@ -1178,13 +1191,15 @@ later sprints implement it.
 | Return to terminal | `escape` | | |
 | Close the panel | | `cmd+w` | `escape` in the list |
 | Open the finder (from Terminal) | | | `ctrl+f` |
-| Tree down, up, left, right | | | `j` `k` `h` `l` (and the arrows; `return` opens a folder) |
+| Tree down, up | | | `j` `k` (and the arrows) in the list |
+| Focus the left pane, the right pane | | | `h` `l` (and the arrows) |
+| Go into the folder, or open the file | | | `return` in the list |
 | Type in the search bar | | | `i` |
 | Return to the list | | | `escape` in the search bar |
 | Fuzzy down, up | | | `ctrl+j`, `ctrl+k` (and down, up arrows) in the search bar |
 | Accept the row | | | `return` in the search bar |
-| Mark the row, then move down | | | `tab` |
-| Previous query, next query | | | `ctrl+p`, `ctrl+n` in the search bar |
+| Mark the row, then move down (request with `multi`) | | | `tab` |
+| Previous query, next query (request with `history`) | | | `ctrl+p`, `ctrl+n` in the search bar |
 
 Under END, END's prefix layer takes `o` for OPEN. The hosted EVE drops its own `open` row.
 
@@ -1212,7 +1227,9 @@ EVE drops its own prefix key and every row of the prefix layer, from the default
 from `display.md` (`EVEView::addCommands`, `CommandManager::removeLayer`).
 END also tells EVE its keyboard focus through the `focus` Model row; EVE takes
 keyboard focus when it turns on, and closes an open finder when it turns off
-(`EVEView::registerTerminalEvents`). `commandManager` is EVE's, not `jam::PluginEditor`'s, and
+(`EVEView::registerTerminalEvents`). The finder takes the keyboard focus in the peer of the EVE
+root, so the EVE window stays the active window. The finder closes when the application goes to
+the background. `commandManager` is EVE's, not `jam::PluginEditor`'s, and
 zoom and size are EVE's contract: `zoom`, `width` and `height` are Model rows, `resized` writes no
 row, and `resizeEnd` writes `width` and `height` at the final stop. A host sets `width` and `height`,
 and EVE sets the size of that axis from the row (`EVEView::registerTerminalEvents`). ARCHITECT: *"it's

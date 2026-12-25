@@ -30,9 +30,10 @@ Plans outside the numbered parts, tracked here:
 | `PLAN-text-editor-absorption.md` | Locked 2026-11-07. Steps 11 and 13 superseded by `PLAN-style-isomorphism.md` (`:3`). Steps 14 to 16 discarded: ARCHITECT *"discard all alternate scrollbar. remove all instrumentation."* The file is not in the eve root. |
 | `PLAN-style-isomorphism.md` | Locked. Step 10 is closed: `ENDLookAndFeel` is deleted. Step 11's width is END's `## scrollbar` `thickness` row (`end/Source/config/theme/gfx/theme.md:108-120`). The file is not in the eve root. |
 | `PLAN-Grand-Scheme.md` | Founding RFC and architecture rulings. Not a step plan. |
-| `PLAN-finder-3-anywhere.md` | Open. |
-| `PLAN-finder-model.md` | Open. Steps 1 to 9 and 11 are in the code (`jam_FinderIndex.h`, `jam/cast/finder.md`). |
-| `PLAN-index-lane.md` | Open. Steps 1, 2 and 4 to 8 are in the code (`jam_FinderIndex.cpp`). |
+| `PLAN-finder-3-anywhere.md` | Code done. Its acceptance checks moved to **Carried checks**. File deleted 2026-12-25. |
+| `PLAN-finder-model.md` | Done 2026-12-25. The last items of Step 11 are the conversion assert (`jam_RangedDirectoryIterator_windows.cpp`) and `setScheme`, which parses the pattern again (`jam_FuzzyFinder.cpp`). Its runtime check moved to **Carried checks**. File deleted 2026-12-25. |
+| `PLAN-index-lane.md` | Done. File deleted 2026-12-25. |
+| `PLAN-peer-keyboard-focus.md` | Code done 2026-12-25. The runtime test on macOS is open (`## Verification`, item 2). The runtime test on Windows is `DEBT-20261105T000000`. |
 | `PLAN-preview-layout.md` | Done. `PLAN-instant-preview.md` replaced Step 1. File deleted 2026-12-03. |
 | `PLAN-instant-preview.md` | Done 2026-12-03, with the runtime fixes R1 to R3. File deleted at the sprint log. |
 
@@ -47,7 +48,7 @@ ARCHITECT, verbatim:
 
 ## Canon: rulings, verbatim
 
-In rulings 17, 19, 20, 23, 24 and 27, `MarkdownComponent` names the read-only `jam::TextEditor`. ARCHITECT: *"MarkdownComponent could be deleted"*; *"TextEditor now serves as the SSOT of Text rendering widget. setReadOnly (true), becomes preview widget."* Rulings 4, 5, 6, 10 and 13 were superseded by the OPEN rulings that `SPEC.md:648-676` quotes, and are deleted. ARCHITECT: *"the design is wrong. we dont need LIST mode at all. it's always only OPEN mode."*
+In rulings 17, 19, 20, 23, 24 and 27, `MarkdownComponent` names the read-only `jam::TextEditor`. ARCHITECT: *"MarkdownComponent could be deleted"*; *"TextEditor now serves as the SSOT of Text rendering widget. setReadOnly (true), becomes preview widget."* Rulings 4, 5, 6, 10 and 13 were superseded by the OPEN rulings that `SPEC.md` quotes (**OPEN mode**), and are deleted. ARCHITECT: *"the design is wrong. we dont need LIST mode at all. it's always only OPEN mode."*
 
 ### The list contract
 
@@ -56,7 +57,7 @@ In rulings 17, 19, 20, 23, 24 and 27, `MarkdownComponent` names the read-only `j
 3. *"we should track as TextEditor state, whether there are "column list" exists on history"*
 7. *"left/side panel as previously planned as ls side panel idea discarded."*
 8. A column list is *"Any block with real files"*.
-9. *"LIST and OPEN mode must start from TERMINAL mode."* LIST mode is superseded: OPEN is the only link mode (`SPEC.md:648-649`).
+9. *"LIST and OPEN mode must start from TERMINAL mode."* LIST mode is superseded: OPEN is the only link mode (`SPEC.md`, **OPEN mode**).
 
 ### TextEditor modes
 
@@ -170,7 +171,18 @@ From `PLAN-terminal-bugs.md`, Verification:
 4. Open EVE under PaperWM many times after the zshrc edit. Expect no OMP error, and one prompt redraw after the tile settles.
 5. Drag the window corner, and pause during the drag. Expect no winsize change until release.
 
-MACHINIST items from that plan, for ARCHITECT to send to MACHINIST:
+From `PLAN-finder-3-anywhere.md`, Acceptance, and `PLAN-finder-model.md`, Verification:
+
+1. `ctrl+f` at `~`: the finder opens at once. The list streams, and the selection moves without a stall. Images in the terminal keep decoding during a walk. `escape` closes the finder without a stall.
+2. A second EVE start shows the index of a known folder at once.
+3. Pane outlines and padding show. The list background is the pane background.
+4. A Markdown file in the preview does not stop the typing in the search bar.
+5. `eve finder` in EVE prints the selected path. `eve finder expect=ctrl+v` prints `ctrl+v` and the path when `ctrl+v` accepts. Escape exits with 130.
+6. `eve finder source="git ls-files"` lists the command output in the fuzzy mode.
+7. In tmux, `eve finder` reaches EVE through the passthrough. `vim $(eve finder)` opens the selection.
+8. `tit` opens its window as before. `tit --help | cat` prints the help.
+
+MACHINIST items from `PLAN-terminal-bugs.md`, for ARCHITECT to send to MACHINIST:
 
 1. `~/.config/zsh/zshrc:181`: replace `TRAPWINCH() { omp_repaint_prompt }` with `_omp_arm_repaint() { TRAPWINCH() { omp_repaint_prompt }; add-zsh-hook -d precmd _omp_arm_repaint }` and `add-zsh-hook precmd _omp_arm_repaint`. The hook is added after `_omp_precmd`, so `_omp_status` has a value when the trap can fire.
 2. `~/.config/nvim`: change the highlight or the query for `shortcut_link` (`markdown_inline/highlights.scm:81`) and `pipe_table_header` (`markdown/highlights.scm:30-31`), so a pandoc grid table does not show them.

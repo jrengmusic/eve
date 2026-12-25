@@ -601,7 +601,7 @@ void EVEView::registerCallbacks()
                                  getEVEView (component).openFile();
                              });
 
-    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::markdown),
+    registry->callbacks.add (commandId->get (map::CommandId::markdown),
                              [] (const jam::String&, jam::Component& component)
                              {
                                  auto& editor { getEVEView (component) };
@@ -622,23 +622,18 @@ void EVEView::registerCallbacks()
                                      editor.commandManager->invokeDirectly (jam::StandardCommandIDs::quit, true);
                              });
 
-    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::zoomIn),
-                             [] (const jam::String&, jam::Component& component)
-                             {
-                                 auto& editor { getEVEView (component) };
+    for (const auto& [command, direction] : { std::pair { map::CommandId::zoomIn, 1.0f }, std::pair { map::CommandId::zoomOut, -1.0f } })
+    {
+        registry->callbacks.add (commandId->get (command),
+                                 [direction = direction] (const jam::String&, jam::Component& component)
+                                 {
+                                     auto& editor { getEVEView (component) };
 
-                                 editor.setZoom (jam::PropertyConvert::toFloat (editor.getTerminalState().getProperty (Id::zoom)) + jam::PropertyConvert::toFloat (editor.styleManager->getDefaultStyle().getDisplayStyle (Id::zoomStep, {})));
-                             });
+                                     editor.setZoom (jam::PropertyConvert::toFloat (editor.getTerminalState().getProperty (Id::zoom)) + direction * jam::PropertyConvert::toFloat (editor.styleManager->getDefaultStyle().getDisplayStyle (Id::zoomStep, {})));
+                                 });
+    }
 
-    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::zoomOut),
-                             [] (const jam::String&, jam::Component& component)
-                             {
-                                 auto& editor { getEVEView (component) };
-
-                                 editor.setZoom (jam::PropertyConvert::toFloat (editor.getTerminalState().getProperty (Id::zoom)) - jam::PropertyConvert::toFloat (editor.styleManager->getDefaultStyle().getDisplayStyle (Id::zoomStep, {})));
-                             });
-
-    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::zoomReset),
+    registry->callbacks.add (commandId->get (map::CommandId::zoomReset),
                              [] (const jam::String&, jam::Component& component)
                              {
                                  getEVEView (component).setZoom (1.0f);
@@ -663,7 +658,7 @@ void EVEView::registerCallbacks()
                                  editor.clearHistory();
                              });
 
-    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::open),
+    registry->callbacks.add (commandId->get (map::CommandId::open),
                              [] (const jam::String&, jam::Component& component)
                              {
                                  getEVEView (component).applyToTextEditors ([] (jam::TextEditor& editor)
@@ -672,21 +667,21 @@ void EVEView::registerCallbacks()
                                  });
                              });
 
-    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::listDown),
+    registry->callbacks.add (commandId->get (map::CommandId::listDown),
                              [] (const jam::String&, jam::Component& component)
                              {
                                  static constexpr int nextEntry { 1 };
                                  setActiveGridStart (getEVEView (component).getGridStarts(), nextEntry);
                              });
 
-    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::listUp),
+    registry->callbacks.add (commandId->get (map::CommandId::listUp),
                              [] (const jam::String&, jam::Component& component)
                              {
                                  static constexpr int previousEntry { -1 };
                                  setActiveGridStart (getEVEView (component).getGridStarts(), previousEntry);
                              });
 
-    registry->callbacks.add (map::CommandId::getInstance()->get (map::CommandId::finder),
+    registry->callbacks.add (commandId->get (map::CommandId::finder),
                              [] (const jam::String&, jam::Component& component)
                              {
                                  getEVEView (component).setFinderRequest ({}, jam::Strings::getView (Id::open.toString()));
@@ -1015,16 +1010,18 @@ void EVEView::showMenu (jam::FinderComponent& finder)
     const auto& theme { styleManager->getDefaultStyle() };
     const auto padding { theme.getWindowStyle<int> (Id::padding) };
     const auto menuBorder { theme.getMetric<int> (Id::popupMenuBorderSize) };
-    const auto itemWidth { root.getWidth() - 2 * padding - 2 * menuBorder };
-    const auto screen { root.getScreenBounds() };
+    const auto screen { root.getScreenBounds().reduced (menuBorder) };
+    const auto menuWidth { jam::findMinimum (root.getWidth() - 2 * padding, screen.getWidth() - jam::PopupMenuWindow::displayEdgeMargin) };
     const auto available { jam::findMaximum (caret.getY() - screen.getY(), screen.getBottom() - caret.getBottom()) };
-    const auto height { finder.getFinderHeight (jam::PropertyConvert::toInt (theme.getDisplayStyle (Id::finderRows, {})), available) };
-    const auto target { screen.reduced (padding, 0).withY (caret.getY()).withHeight (caret.getHeight()) };
+    const auto availableHeight { jam::findMinimum (available, screen.getHeight() - jam::PopupMenuWindow::displayEdgeMargin) - 2 * menuBorder };
+    const auto height { finder.getFinderHeight (jam::PropertyConvert::toInt (theme.getDisplayStyle (Id::finderRows, {})), availableHeight) };
+    const auto target { screen.withSizeKeepingCentre (menuWidth, caret.getHeight()).withY (caret.getY()) };
     jam::PopupMenu menu;
-    menu.addCustomItem (itemResultID, finder, itemWidth, height);
+    menu.addCustomItem (itemResultID, finder, menuWidth - 2 * menuBorder, height);
     jam::showWithOptionalCallback (menu,
                                    root,
-                                   jam::PopupMenu::Options().withTargetScreenArea (target)
+                                   jam::PopupMenu::Options().withParentComponent (&root)
+                                                             .withTargetScreenArea (target)
                                                              .withPreferredPopupDirection (jam::PopupMenu::PopupDirection::downwards),
                                    [this, finderUuid = finder.getUUID()] (int)
                                    {
@@ -1076,29 +1073,15 @@ void EVEView::invokeSink (jam::Properties finder)
     EXPECT (sink.isEmpty() or sinks.contains (jam::Strings::getView (sink)));
 
     const auto status { jam::PropertyConvert::toInt (finder.getProperty (Id::status)) };
-    const auto history { jam::PropertyConvert::toString (finder.getProperty (Id::history)) };
 
-    if (status == jam::FinderComponent::okStatus and history.isNotEmpty())
+    if (status == jam::FinderComponent::okStatus)
     {
-        [[maybe_unused]] const auto isAppended { finderIndex.getHistoryFile (history).appendText (jam::String::appendNewline (jam::PropertyConvert::toString (finder.getProperty (Id::query)), {})).wasOk() };
-        EXPECT (isAppended);
-    }
+        if (const auto history { jam::PropertyConvert::toString (finder.getProperty (Id::history)) }; history.isNotEmpty())
+            finderIndex.addHistory (jam::Strings::getView (history), jam::Strings::getView (jam::PropertyConvert::toString (finder.getProperty (Id::query))));
 
-    const jam::File directory { jam::PropertyConvert::toString (getTerminalState().getProperty (Id::finderDirectory)) };
-    const auto indexRoot { finderIndex.getFile (jam::ListDocument::rootLine) };
-
-    if (status == jam::FinderComponent::okStatus and indexRoot != directory)
-    {
-        const auto lines (jam::Strings::fromLines (jam::PropertyConvert::toString (finder.getProperty (Id::selection))));
-        jam::String selection {};
-
-        for (int index { 0 }; index < lines.size(); ++index)
-        {
-            if (const auto line { lines.getView (index) }; not line.empty())
-                selection += jam::String::appendNewline (jam::FinderIndex::getRelativePath (indexRoot.getChildFile (jam::String { line }), directory, line.back() == static_cast<char> (Chars::slash)), {});
-        }
-
-        finder.setProperty (Id::selection, selection, nullptr);
+        const jam::File directory { jam::PropertyConvert::toString (getTerminalState().getProperty (Id::finderDirectory)) };
+        const auto selection { jam::PropertyConvert::toString (finder.getProperty (Id::selection)) };
+        finder.setProperty (Id::selection, finderIndex.getRelativePaths (jam::Strings::getView (selection), directory), nullptr);
     }
 
     if (sink.isEmpty())

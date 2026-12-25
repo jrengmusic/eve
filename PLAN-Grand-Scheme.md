@@ -534,10 +534,10 @@ DESIGN, is probably EVE-Finder-Parity."* ARCHITECT ruled the rename of this sect
 > (`EVEView::addMarkdown`, `EVEView.cpp:790-834`). The GIF frame position is done: the
 > decode places each frame at its left and top, with its disposal
 > (`jam_ImagePreviewComponent.cpp:93-108`). The canon of the Finder work is
-> `PLAN-finder-0-tracker.md`, rulings 1 to 29b and 50 to 66.
+> `PLAN-finder-0-tracker.md`, rulings 1 to 29b and 50 to 80.
 
-**FuzzyFinder [ADDED 2026-12-01].** The canon is tracker rulings 50 to 66. The plan is
-`PLAN-fuzzy-finder.md`.
+**FuzzyFinder [ADDED 2026-12-01].** The canon is tracker rulings 50 to 80. The plan
+`PLAN-fuzzy-finder.md` is done and deleted.
 - *"ctrl+f to open modal component at active prompt"*.
 - *"FileTree and SearchBar already exists on jam now, used by tit History. but we're using
   it now at gui as widget. siblings to TextEditor at EVEView"*. Superseded by ruling 67:
@@ -1003,8 +1003,8 @@ terminal**. Subsystem completeness ≠ architecture proven. The assembly is EVE.
    OSC 1337 (iTerm2); each decoder metadata-only on the tick. Foundation: Steps
    12b-12d.
 6. **[ADDED 2026-12-01] FuzzyFinder** — §3.11. `FinderComponent` in a `jam::PopupMenu`
-   (ruling 67), with `jam::SearchBar`, two `jam::FileTreeComponent`s and the Preview
-   host, opened by ctrl+f at the active prompt. Plan: `PLAN-fuzzy-finder.md`.
+   (ruling 67), with a `SearchPane`, a `ListPane` and a `PreviewPane` (`jam_finder`), opened
+   by ctrl+f at the active prompt. The plan `PLAN-fuzzy-finder.md` is done and deleted.
 
 ---
 
